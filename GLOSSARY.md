@@ -13,3 +13,30 @@ _Avoid_: Import, intake
 
 **Inbox**:
 The place where new files are dropped and the page where their ingest is handled.
+
+**Tag**:
+A word on a kit that helps you find it. It belongs to one tag group or is loose, never both. Tags have no relations to each other.
+
+**Tag group**:
+A set of tags that answer the same question about a kit. There are two: Type and Setting.
+_Avoid_: Category
+
+**Type**:
+The tag group for what kind of print a kit is, such as miniature or terrain.
+
+**Setting**:
+The tag group for what world a kit fits in, such as fantasy or sci-fi.
+_Avoid_: Genre, theme, universe
+
+**Loose tag**:
+A tag without a group, such as priest, dog or church.
+_Avoid_: Subject, other
+
+**Terrain**:
+The type for kits that form the battlefield, including scatter terrain.
+
+**Scenery**:
+The type for kits that decorate a scene or a base, including basing bits.
+
+**Bits**:
+The type for parts meant to extend other kits or for kitbashing. Basing bits are scenery.
