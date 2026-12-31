@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte'
   import { api } from './api.js'
+  import Browse from './Browse.svelte'
   import Inbox from './Inbox.svelte'
   import Tags from './Tags.svelte'
   import Toaster from './Toaster.svelte'
@@ -38,8 +39,10 @@
   {/each}
 </nav>
 
-<main class={{ inbox: current === 'Inbox' }}>
-  {#if current === 'Inbox'}
+<main class={{ columns: current !== 'Tags' }}>
+  {#if current === 'Browse'}
+    <Browse />
+  {:else if current === 'Inbox'}
     <Inbox items={inbox} reload={loadInbox} />
   {:else if current === 'Tags'}
     <Tags />
@@ -93,8 +96,8 @@
     overflow: auto;
   }
 
-  /* The Inbox page fills the space with a list and an open item that scroll separately. */
-  main.inbox {
+  /* Browse and Inbox fill the space with columns that scroll separately. */
+  main.columns {
     display: flex;
     padding: 0;
   }
