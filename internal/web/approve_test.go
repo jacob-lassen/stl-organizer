@@ -264,6 +264,21 @@ func TestSingleRootFolderIsLeftOut(t *testing.T) {
 	}
 }
 
+func TestDotFoldersInZipPathsAreIgnored(t *testing.T) {
+	drive := t.TempDir()
+	url := startApp(t, drive)
+	addZip(t, drive, "a.zip", files{
+		"./": "", "./Ardanna/": "", "./Ardanna/body.stl": "solid", "./Ardanna/./renders/front.jpg": "front",
+		"./__MACOSX/Ardanna/._body.stl": "mac",
+	})
+
+	wantApproved(t, url, ardanna)
+
+	wantFiles(t, filepath.Join(drive, "library", "Loot Studios", "Ardanna"), files{
+		"body.stl": "solid", "renders/front.jpg": "front",
+	})
+}
+
 func TestApprovedFolderIsCopiedAndThenMoved(t *testing.T) {
 	contents := files{"Ardanna/body.stl": "solid", "Ardanna/renders/front.jpg": "front"}
 	drive := t.TempDir()
@@ -282,10 +297,10 @@ func TestApprovedFolderIsCopiedAndThenMoved(t *testing.T) {
 }
 
 func TestKitJSONInTheZipIsNotCopied(t *testing.T) {
-	for _, path := range []string{"kit.json", "Ardanna/kit.json", "Ardanna/KIT.json"} {
+	for _, path := range []string{"kit.json", "./kit.json", "Ardanna/kit.json", "Ardanna/KIT.json", "./Ardanna/kit.json"} {
 		drive := t.TempDir()
 		url := startApp(t, drive)
-		addZip(t, drive, "a.zip", files{path: "not the app's", filepath.Join(filepath.Dir(path), "body.stl"): "solid"})
+		addZip(t, drive, "a.zip", files{path: "not the app's", strings.TrimSuffix(path, filepath.Base(path)) + "body.stl": "solid"})
 
 		wantApproved(t, url, ardanna)
 
@@ -302,6 +317,8 @@ func TestZipThatPointsOutsideTheKitIsRefused(t *testing.T) {
 	for _, test := range []struct{ path, message string }{
 		{"../evil.stl", "../evil.stl points outside the kit's folder"},
 		{"a/../../evil.stl", "a/../../evil.stl points outside the kit's folder"},
+		{"a/./../../evil.stl", "a/../../evil.stl points outside the kit's folder"},
+		{"./../evil.stl", "../evil.stl points outside the kit's folder"},
 		{"/evil.stl", "/evil.stl points outside the kit's folder"},
 		{`..\evil.stl`, "../evil.stl points outside the kit's folder"},
 	} {

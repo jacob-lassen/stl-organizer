@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -83,17 +84,21 @@ func listZip(path string) ([]string, error) {
 
 	var files []string
 	for _, entry := range archive.File {
-		if file := pathInZip(entry); !strings.HasSuffix(file, "/") { // folders end with /
+		if file := pathInZip(entry); file != "" && !strings.HasSuffix(file, "/") { // folders end with /
 			files = append(files, file)
 		}
 	}
 	return files, nil
 }
 
+// dotFolders matches each ./ in a path, but not ../
+var dotFolders = regexp.MustCompile(`(^|/)(\./+)+`)
+
 // pathInZip returns the path of a file in a zip. Some Windows programs write \
-// in it instead of /.
+// in it instead of /, and some programs start it with ./
+// A ../ is not worked out, so a path that points outside can still be refused.
 func pathInZip(entry *zip.File) string {
-	return strings.ReplaceAll(entry.Name, `\`, "/")
+	return dotFolders.ReplaceAllString(strings.ReplaceAll(entry.Name, `\`, "/"), "$1")
 }
 
 // ReadFile returns one file from inside a zip or folder. file is a path from
