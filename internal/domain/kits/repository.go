@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 
 	"github.com/jacob-lassen/stl-organizer/internal/adapters/disk"
-	"github.com/jacob-lassen/stl-organizer/internal/domain/tags"
 )
 
 // repository keeps each kit in a kit.json in its folder, and in a database to
@@ -42,12 +41,11 @@ func (r repository) readFiles(library string) ([]*Kit, error) {
 		var kit Kit
 		err := disk.ReadJSON(path, &kit)
 		if err == nil {
-			err = kit.checkRequired()
+			kit, err = Clean(kit)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
-		kit.Tags = tags.CleanAll(kit.Tags)
 		kits = append(kits, &kit)
 	}
 	return kits, nil
@@ -102,7 +100,7 @@ func (r repository) add(kits ...*Kit) error {
 func (r repository) all() ([]Kit, error) {
 	rows, err := r.db.Query(`
 		SELECT id, name, producer, collection FROM kits
-		ORDER BY producer COLLATE NOCASE, collection COLLATE NOCASE, id
+		ORDER BY producer, collection, id
 	`)
 	if err != nil {
 		return nil, err

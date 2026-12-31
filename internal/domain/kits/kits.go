@@ -81,14 +81,17 @@ func (s *Service) index(kits ...*Kit) error {
 	return s.tags.AddMissing(names)
 }
 
-// Clean returns what a user filled in for a kit the way it is saved. It is
-// refused if something required is missing.
+// Clean returns what a user filled in for a kit the way it is saved: in
+// lowercase, like tags. It is refused if something required is missing.
 func Clean(kit Kit) (Kit, error) {
-	kit.Name = strings.TrimSpace(kit.Name)
-	kit.Producer = strings.TrimSpace(kit.Producer)
-	kit.Collection = strings.TrimSpace(kit.Collection)
+	kit.Name = strings.ToLower(strings.TrimSpace(kit.Name))
+	kit.Producer = strings.ToLower(strings.TrimSpace(kit.Producer))
+	kit.Collection = strings.ToLower(strings.TrimSpace(kit.Collection))
 	kit.Tags = tags.CleanAll(kit.Tags)
-	return kit, kit.checkRequired()
+	if kit.Name == "" || kit.Producer == "" {
+		return kit, ErrNoProducerOrName
+	}
+	return kit, nil
 }
 
 // Add copies files from inside a zip or folder to a new kit's folder, and saves
@@ -125,18 +128,8 @@ func (s *Service) CheckIsNew(kit Kit) error {
 	return nil
 }
 
-func (k Kit) checkRequired() error {
-	if k.Name == "" || k.Producer == "" {
-		return ErrNoProducerOrName
-	}
-	return nil
-}
-
-// isSameAs ignores upper and lower case, because Windows folders do too.
 func (k Kit) isSameAs(other Kit) bool {
-	return strings.EqualFold(k.Producer, other.Producer) &&
-		strings.EqualFold(k.Collection, other.Collection) &&
-		strings.EqualFold(k.Name, other.Name)
+	return k.Producer == other.Producer && k.Collection == other.Collection && k.Name == other.Name
 }
 
 // notInFolderNames matches what Windows doesn't allow in a folder name: these
@@ -144,7 +137,7 @@ func (k Kit) isSameAs(other Kit) bool {
 var notInFolderNames = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]|\.$`)
 
 // folderOf returns the place of a new kit's folder in the library, such as
-// Loot Studios/Vampires/Ardanna.
+// loot studios/vampires/ardanna.
 func folderOf(kit Kit) string {
 	var names []string
 	for _, name := range []string{kit.Producer, kit.Collection, kit.Name} {
@@ -163,14 +156,13 @@ func (s *Service) Producers() ([]Producer, error) {
 	}
 	var producers []Producer
 	for _, kit := range kits {
-		i := slices.IndexFunc(producers, func(p Producer) bool { return strings.EqualFold(p.Name, kit.Producer) })
+		i := slices.IndexFunc(producers, func(p Producer) bool { return p.Name == kit.Producer })
 		if i < 0 {
 			i = len(producers)
 			producers = append(producers, Producer{Name: kit.Producer, Collections: []string{}})
 		}
 		producer := &producers[i]
-		isListed := func(collection string) bool { return strings.EqualFold(collection, kit.Collection) }
-		if kit.Collection != "" && !slices.ContainsFunc(producer.Collections, isListed) {
+		if kit.Collection != "" && !slices.Contains(producer.Collections, kit.Collection) {
 			producer.Collections = append(producer.Collections, kit.Collection)
 		}
 	}

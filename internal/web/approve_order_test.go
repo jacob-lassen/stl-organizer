@@ -16,19 +16,19 @@ import (
 
 func TestFailedIngestLeavesNothingBehind(t *testing.T) {
 	drive := t.TempDir()
-	addFile(t, filepath.Join(drive, "library", "Loot Studios", "Dragon", "body.stl"), "mine")
+	addFile(t, filepath.Join(drive, "library", "loot studios", "dragon", "body.stl"), "mine")
 	url := startApp(t, drive)
 	// The second body.stl can't be written, because the first is already there.
 	addZip(t, drive, "a.zip", files{"renders/front.jpg": "front"}, files{"body.stl": "1"}, files{"body.stl": "2"})
 	before := readFiles(t, drive)
 
-	status, body := approve(t, url, `{"producer": "Loot Studios", "collection": "Bugs", "name": "Ardanna", "tags": ["orc"]}`)
+	status, body := approve(t, url, `{"producer": "loot studios", "collection": "bugs", "name": "ardanna", "tags": ["orc"]}`)
 
 	if status != 500 || !strings.Contains(body, "file exists") {
 		t.Errorf("got %d %s, want 500 and that the file exists", status, body)
 	}
 	wantUnchanged(t, drive, before)
-	if _, err := os.Stat(filepath.Join(drive, "library", "Loot Studios", "Bugs")); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(drive, "library", "loot studios", "bugs")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the folders of the failed ingest are still there")
 	}
 }
@@ -41,7 +41,7 @@ func TestItemCanBeApprovedAgainAfterAFailedIngest(t *testing.T) {
 	if err := os.Symlink("missing", broken); err != nil {
 		t.Fatal(err)
 	}
-	if status, body := approve(t, url, `{"producer": "Loot Studios", "collection": "Bugs", "name": "a"}`); status != 500 {
+	if status, body := approve(t, url, `{"producer": "loot studios", "collection": "bugs", "name": "a"}`); status != 500 {
 		t.Fatalf("status is %d, want 500: %s", status, body)
 	}
 	if err := os.Remove(broken); err != nil {
@@ -49,9 +49,9 @@ func TestItemCanBeApprovedAgainAfterAFailedIngest(t *testing.T) {
 	}
 
 	// A folder left from the first try would be in the way of this one.
-	wantApproved(t, url, `{"producer": "Loot Studios", "name": "Bugs"}`)
+	wantApproved(t, url, `{"producer": "loot studios", "name": "bugs"}`)
 
-	wantFiles(t, filepath.Join(drive, "library"), files{"Loot Studios/Bugs/body.stl": "solid"})
+	wantFiles(t, filepath.Join(drive, "library"), files{"loot studios/bugs/body.stl": "solid"})
 }
 
 // addSlowFolder puts a folder in _inbox with a file that can't be read before
@@ -96,7 +96,7 @@ func TestFailedIngestOnlyDeletesItsOwnFiles(t *testing.T) {
 		got, _ := approve(t, url, ardanna)
 		status <- got
 	}()
-	kit := filepath.Join(drive, "library", "Loot Studios", "Ardanna")
+	kit := filepath.Join(drive, "library", "loot studios", "ardanna")
 	waitFor(t, filepath.Join(kit, "body.stl"))
 
 	addFile(t, filepath.Join(kit, "notes.txt"), "mine")
@@ -105,7 +105,7 @@ func TestFailedIngestOnlyDeletesItsOwnFiles(t *testing.T) {
 	if got := <-status; got != 500 {
 		t.Errorf("status is %d, want 500", got)
 	}
-	wantFiles(t, filepath.Join(drive, "library"), files{"Loot Studios/Ardanna/notes.txt": "mine"})
+	wantFiles(t, filepath.Join(drive, "library"), files{"loot studios/ardanna/notes.txt": "mine"})
 }
 
 func TestIngestContinuesWhenTheTabIsClosed(t *testing.T) {
@@ -123,7 +123,7 @@ func TestIngestContinuesWhenTheTabIsClosed(t *testing.T) {
 		_, err := http.DefaultClient.Do(request)
 		answer <- err
 	}()
-	kit := filepath.Join(drive, "library", "Loot Studios", "Ardanna")
+	kit := filepath.Join(drive, "library", "loot studios", "ardanna")
 	waitFor(t, filepath.Join(kit, "body.stl"))
 
 	// kit.json comes after the files, and the original is moved last.
@@ -155,7 +155,7 @@ func TestKitJSONIsWrittenBeforeTheDatabase(t *testing.T) {
 	if status != 500 || !strings.Contains(body, "refused by the test") {
 		t.Errorf("got %d %s, want 500 and that the database refused the kit", status, body)
 	}
-	kit := filepath.Join(drive, "library", "Loot Studios", "Ardanna")
+	kit := filepath.Join(drive, "library", "loot studios", "ardanna")
 	wantFiles(t, kit, files{"body.stl": "solid"})
 	waitFor(t, filepath.Join(kit, "kit.json"))
 	wantInbox(t, url, `[{"id": 0, "name": "a", "file": "a.zip", "status": "ready"}]`)
@@ -190,12 +190,12 @@ func TestKitStaysWhenTheOriginalCanNotBeMoved(t *testing.T) {
 	if status != 500 {
 		t.Errorf("status is %d, want 500: %s", status, body)
 	}
-	wantFiles(t, filepath.Join(drive, "library", "Loot Studios", "Ardanna"), files{"body.stl": "solid"})
+	wantFiles(t, filepath.Join(drive, "library", "loot studios", "ardanna"), files{"body.stl": "solid"})
 	wantInbox(t, url, `[{"id": 0, "name": "a", "file": "a.zip", "status": "ready"}]`)
 
 	// The kit is in the database too, because the move is the last step.
 	status, body = approve(t, url, ardanna)
-	wantRefused(t, status, body, 409, "Loot Studios already has a kit named Ardanna")
+	wantRefused(t, status, body, 409, "loot studios already has a kit named ardanna")
 }
 
 func TestApprovingTheSameItemTwiceGivesOneKit(t *testing.T) {
@@ -208,9 +208,9 @@ func TestApprovingTheSameItemTwiceGivesOneKit(t *testing.T) {
 		status <- got
 	}
 	go send(first, ardanna)
-	waitFor(t, filepath.Join(drive, "library", "Loot Studios", "Ardanna", "body.stl"))
+	waitFor(t, filepath.Join(drive, "library", "loot studios", "ardanna", "body.stl"))
 
-	go send(second, `{"producer": "Loot Studios", "name": "Beetle"}`)
+	go send(second, `{"producer": "loot studios", "name": "beetle"}`)
 	time.Sleep(50 * time.Millisecond) // time for the app to get the second request
 	finish()
 
@@ -221,6 +221,6 @@ func TestApprovingTheSameItemTwiceGivesOneKit(t *testing.T) {
 		t.Errorf("second status is %d, want 404", got)
 	}
 	wantFiles(t, filepath.Join(drive, "library"), files{
-		"Loot Studios/Ardanna/body.stl": "solid", "Loot Studios/Ardanna/slow.stl": "slow",
+		"loot studios/ardanna/body.stl": "solid", "loot studios/ardanna/slow.stl": "slow",
 	})
 }

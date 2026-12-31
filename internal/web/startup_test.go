@@ -36,17 +36,17 @@ func TestProducersWithTheirCollections(t *testing.T) {
 	for _, kit := range []string{
 		`{"producer": "Puppets War", "name": "Bug Lord"}`,
 		`{"producer": "Loot Studios", "collection": "Vampires", "name": "Ardanna"}`,
-		`{"producer": "loot studios", "collection": "vampires", "name": "Princess"}`,
-		`{"producer": "Loot Studios", "collection": "Bugs", "name": "Beetle"}`,
-		`{"producer": "Loot Studios", "name": "Rock"}`,
+		`{"producer": "loot studios", "collection": "vampires", "name": "princess"}`,
+		`{"producer": "loot studios", "collection": "bugs", "name": "beetle"}`,
+		`{"producer": "loot studios", "name": "Rock"}`,
 	} {
 		addZip(t, drive, "a.zip", files{"body.stl": "solid"})
 		wantApproved(t, url, kit)
 	}
 
 	want := `[
-		{"name": "Loot Studios", "collections": ["Bugs", "Vampires"]},
-		{"name": "Puppets War", "collections": []}
+		{"name": "loot studios", "collections": ["bugs", "vampires"]},
+		{"name": "puppets war", "collections": []}
 	]`
 	wantProducers(t, url, want)
 }
@@ -55,7 +55,7 @@ func TestNothingIsLostWithoutTheDatabase(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
 	addZip(t, drive, "a.zip", files{"body.stl": "solid"})
-	wantApproved(t, url, `{"producer": "Loot Studios", "collection": "Vampires", "name": "Ardanna", "tags": ["orc"]}`)
+	wantApproved(t, url, `{"producer": "loot studios", "collection": "vampires", "name": "ardanna", "tags": ["orc"]}`)
 	_, tags := call(t, "GET", url+"/api/tags", "")
 	if err := os.Remove(filepath.Join(drive, "_data", "index.db")); err != nil {
 		t.Fatal(err)
@@ -63,44 +63,44 @@ func TestNothingIsLostWithoutTheDatabase(t *testing.T) {
 
 	url = startApp(t, drive)
 
-	wantProducers(t, url, `[{"name": "Loot Studios", "collections": ["Vampires"]}]`)
+	wantProducers(t, url, `[{"name": "loot studios", "collections": ["vampires"]}]`)
 	_, after := call(t, "GET", url+"/api/tags", "")
 	wantJSON(t, after, tags)
 	addZip(t, drive, "a.zip", files{"body.stl": "solid"})
-	status, body := approve(t, url, `{"producer": "Loot Studios", "collection": "Vampires", "name": "Ardanna"}`)
-	wantRefused(t, status, body, 409, "Loot Studios already has a kit named Ardanna")
+	status, body := approve(t, url, `{"producer": "loot studios", "collection": "vampires", "name": "ardanna"}`)
+	wantRefused(t, status, body, 409, "loot studios already has a kit named ardanna")
 }
 
 func TestStartupShowsWhatIsOnTheDrive(t *testing.T) {
 	drive := t.TempDir()
-	addKit(t, drive, "Loot Studios/Vampires/Ardanna", ardannaJSON)
+	addKit(t, drive, "loot studios/vampires/ardanna", ardannaJSON)
 	startApp(t, drive)
 
 	// Changes made in Explorer: one kit is replaced by two others. kit.json
 	// decides what they are, not their folders.
-	if err := os.RemoveAll(filepath.Join(drive, "library", "Loot Studios")); err != nil {
+	if err := os.RemoveAll(filepath.Join(drive, "library", "loot studios")); err != nil {
 		t.Fatal(err)
 	}
 	addKit(t, drive, "moved", `{"name": "Bug Lord", "producer": "Puppets War", "tags": []}`)
-	addKit(t, drive, "a/b/c/d/moved", `{"name": "Rock", "producer": "Rock Makers", "collection": "Stones", "tags": []}`)
+	addKit(t, drive, "a/b/c/d/moved", `{"name": "Rock", "producer": "rock makers", "collection": "stones", "tags": []}`)
 	// A kit.json further inside a kit came with its files, and is not a kit.
 	addKit(t, drive, "a/b/c/d/moved/extra", `not the app's`)
 	url := startApp(t, drive)
 
 	wantProducers(t, url, `[
-		{"name": "Puppets War", "collections": []},
-		{"name": "Rock Makers", "collections": ["Stones"]}
+		{"name": "puppets war", "collections": []},
+		{"name": "rock makers", "collections": ["stones"]}
 	]`)
 }
 
 func TestInvalidKitJSONStopsTheApp(t *testing.T) {
-	for _, kitJSON := range []string{`{"name": `, `{"name": "Ardanna"}`, `{"producer": "Loot Studios"}`} {
+	for _, kitJSON := range []string{`{"name": `, `{"name": "ardanna"}`, `{"producer": "loot studios"}`} {
 		drive := t.TempDir()
-		addKit(t, drive, "Loot Studios/Ardanna", kitJSON)
+		addKit(t, drive, "loot studios/ardanna", kitJSON)
 
 		_, err := web.New(drive, os.DirFS(t.TempDir()))
 
-		file := filepath.Join("library", "Loot Studios", "Ardanna", "kit.json")
+		file := filepath.Join("library", "loot studios", "ardanna", "kit.json")
 		if err == nil || !strings.Contains(err.Error(), file) {
 			t.Errorf("%s: error is %v, want one that names %s", kitJSON, err, file)
 		}
@@ -109,14 +109,14 @@ func TestInvalidKitJSONStopsTheApp(t *testing.T) {
 
 func TestTagsOnKitsThatAreNotInTheListBecomeLoose(t *testing.T) {
 	drive := t.TempDir()
-	addKit(t, drive, "Loot Studios/Vampires/Ardanna", `{
-		"name": "Ardanna", "producer": "Loot Studios", "tags": ["fantasy", "Priest", "orc"]
+	addKit(t, drive, "loot studios/vampires/ardanna", `{
+		"name": "ardanna", "producer": "loot studios", "tags": ["fantasy", "Priest", "orc"]
 	}`)
 	url := startApp(t, drive)
 	addZip(t, drive, "a.zip", files{"body.stl": "solid"})
 
 	wantApproved(t, url, `{
-		"producer": "Loot Studios", "name": "Orc", "tags": ["Fantasy", "orc", " Dog", "dog", "", "terrain"]
+		"producer": "loot studios", "name": "Orc", "tags": ["Fantasy", "orc", " Dog", "dog", "", "terrain"]
 	}`)
 
 	wantTagsFile(t, drive, `{
@@ -140,7 +140,7 @@ func TestTagsOnKitsThatAreNotInTheListBecomeLoose(t *testing.T) {
 
 func TestRemovingATagInUseIsRefused(t *testing.T) {
 	drive := t.TempDir()
-	addKit(t, drive, "Loot Studios/Ardanna", `{"name": "Ardanna", "producer": "Loot Studios", "tags": ["orc"]}`)
+	addKit(t, drive, "loot studios/ardanna", `{"name": "ardanna", "producer": "loot studios", "tags": ["orc"]}`)
 	url := startApp(t, drive)
 
 	status, body := call(t, "DELETE", url+"/api/tags/orc", "")

@@ -14,7 +14,7 @@ var (
 	leadingNumbers = regexp.MustCompile(`^[\d -]+\b`)
 )
 
-// suggestName turns a file name such as 1065_Princess.zip into Princess.
+// suggestName turns a file name such as 1065_Princess.zip into princess.
 func suggestName(file string) string {
 	full := zipExtension.ReplaceAllString(file, "")
 	full = strings.ReplaceAll(full, "_", " ")
@@ -26,7 +26,7 @@ func suggestName(file string) string {
 	name = leadingNumbers.ReplaceAllString(name, "")
 	name = strings.Trim(name, " -")
 	if name == "" {
-		return full
+		name = full
 	}
-	return name
+	return strings.ToLower(name) // the way it is saved
 }

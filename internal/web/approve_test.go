@@ -85,14 +85,14 @@ func TestApprovedZipBecomesAKitInTheLibrary(t *testing.T) {
 		t.Errorf("status is %d, want 201", status)
 	}
 	wantJSON(t, body, `{
-		"id": 1, "name": "Ardanna", "producer": "Loot Studios", "collection": "Vampires",
+		"id": 1, "name": "ardanna", "producer": "loot studios", "collection": "vampires",
 		"tags": ["miniature", "fantasy"], "thumbnail": "/api/kits/1/pictures/0",
 		"pictures": ["/api/kits/1/pictures/0", "/api/kits/1/pictures/1"]
 	}`)
-	kit := filepath.Join(drive, "library", "Loot Studios", "Vampires", "Ardanna")
+	kit := filepath.Join(drive, "library", "loot studios", "vampires", "ardanna")
 	wantFiles(t, kit, files{"body.stl": "solid", "renders/b.jpg": "b", "renders/a.png": "a"})
 	wantFileJSON(t, filepath.Join(kit, "kit.json"), `{
-		"name": "Ardanna", "producer": "Loot Studios", "collection": "Vampires",
+		"name": "ardanna", "producer": "loot studios", "collection": "vampires",
 		"tags": ["miniature", "fantasy"], "thumbnail": "renders/a.png",
 		"ingested": [{"file": "STL_Ardanna.zip", "hash": "`+hash+`"}]
 	}`)
@@ -103,7 +103,7 @@ func TestApprovedZipBecomesAKitInTheLibrary(t *testing.T) {
 func TestKitWithoutCollectionTagsOrPicture(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
-	addZip(t, drive, "Bug Lord.zip", files{"body.stl": "solid"})
+	addZip(t, drive, "bug lord.zip", files{"body.stl": "solid"})
 
 	status, body := approve(t, url, `{"producer": " Puppets War ", "collection": " ", "name": " Bug Lord "}`)
 
@@ -111,9 +111,9 @@ func TestKitWithoutCollectionTagsOrPicture(t *testing.T) {
 		t.Errorf("status is %d, want 201", status)
 	}
 	wantJSON(t, body, `{
-		"id": 1, "name": "Bug Lord", "producer": "Puppets War", "collection": "", "tags": [], "pictures": []
+		"id": 1, "name": "bug lord", "producer": "puppets war", "collection": "", "tags": [], "pictures": []
 	}`)
-	kit := filepath.Join(drive, "library", "Puppets War", "Bug Lord")
+	kit := filepath.Join(drive, "library", "puppets war", "bug lord")
 	wantFiles(t, kit, files{"body.stl": "solid"})
 	kitJSON := readFile(t, filepath.Join(kit, "kit.json"))
 	for _, field := range []string{"collection", "thumbnail"} {
@@ -126,13 +126,13 @@ func TestKitWithoutCollectionTagsOrPicture(t *testing.T) {
 func TestApprovingWithoutProducerOrNameIsRefused(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
-	addZip(t, drive, "Ardanna.zip", files{"body.stl": "solid"})
+	addZip(t, drive, "ardanna.zip", files{"body.stl": "solid"})
 	before := readFiles(t, drive)
 
 	for _, test := range []struct{ kit, message string }{
-		{`{"name": "Ardanna"}`, "A kit needs a producer and a name"},
-		{`{"producer": "Loot Studios", "name": " "}`, "A kit needs a producer and a name"},
-		{`Ardanna`, "The request is not valid JSON"},
+		{`{"name": "ardanna"}`, "A kit needs a producer and a name"},
+		{`{"producer": "loot studios", "name": " "}`, "A kit needs a producer and a name"},
+		{`ardanna`, "The request is not valid JSON"},
 	} {
 		status, body := approve(t, url, test.kit)
 
@@ -152,9 +152,9 @@ func wantUnchanged(t *testing.T, folder string, before files) {
 func TestApprovingAnItemThatIsGoneIsNotFound(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
-	addZip(t, drive, "Bugs.zip", files{"body.stl": "solid"})
+	addZip(t, drive, "bugs.zip", files{"body.stl": "solid"})
 	call(t, "GET", url+"/api/inbox", "")
-	removeFromInbox(t, drive, "Bugs.zip")
+	removeFromInbox(t, drive, "bugs.zip")
 
 	for _, id := range []string{"0", "7", "x"} {
 		status, body := call(t, "POST", url+"/api/inbox/"+id+"/approve", ardanna)
@@ -166,8 +166,8 @@ func TestApprovingAnItemThatIsGoneIsNotFound(t *testing.T) {
 // A zip that can't be read shows what is checked before the app looks inside.
 func TestApprovingIsRefusedBeforeTheZipIsRead(t *testing.T) {
 	drive := t.TempDir()
-	addKit(t, drive, "Loot Studios/Bugs", `{"name": "Bugs", "producer": "Loot Studios", "tags": []}`)
-	addFile(t, filepath.Join(drive, "library", "Loot Studios", "Dragon", "notes.txt"), "mine")
+	addKit(t, drive, "loot studios/bugs", `{"name": "bugs", "producer": "loot studios", "tags": []}`)
+	addFile(t, filepath.Join(drive, "library", "loot studios", "dragon", "notes.txt"), "mine")
 	url := startApp(t, drive)
 	addFile(t, filepath.Join(drive, "_inbox", "a.zip"), "not a zip")
 	addZip(t, drive, "b.zip", files{"body.stl": "solid"})
@@ -179,14 +179,14 @@ func TestApprovingIsRefusedBeforeTheZipIsRead(t *testing.T) {
 		status  int
 		message string
 	}{
-		{"0", `{"name": "Ardanna"}`, 400, "A kit needs a producer and a name"},
-		{"1", `{"name": "Ardanna"}`, 400, "A kit needs a producer and a name"},
-		{"1", `{"producer": "Loot Studios", "name": "Bugs"}`, 404, "This Inbox item or its picture is gone"},
-		{"0", `{"producer": "Loot Studios", "name": "Bugs"}`, 409, "Loot Studios already has a kit named Bugs"},
-		{"0", `{"producer": "Loot Studios", "name": "Dragon"}`, 409,
-			"The folder Loot Studios/Dragon already exists in the library"},
-		{"0", `{"producer": "Loot Studios", "collection": "Bugs", "name": "Beetle"}`, 409,
-			"The folder Loot Studios/Bugs/Beetle would be inside another kit"},
+		{"0", `{"name": "ardanna"}`, 400, "A kit needs a producer and a name"},
+		{"1", `{"name": "ardanna"}`, 400, "A kit needs a producer and a name"},
+		{"1", `{"producer": "loot studios", "name": "bugs"}`, 404, "This Inbox item or its picture is gone"},
+		{"0", `{"producer": "loot studios", "name": "bugs"}`, 409, "loot studios already has a kit named bugs"},
+		{"0", `{"producer": "loot studios", "name": "dragon"}`, 409,
+			"The folder loot studios/dragon already exists in the library"},
+		{"0", `{"producer": "loot studios", "collection": "bugs", "name": "beetle"}`, 409,
+			"The folder loot studios/bugs/beetle would be inside another kit"},
 	} {
 		status, body := call(t, "POST", url+"/api/inbox/"+test.id+"/approve", test.kit)
 
@@ -204,7 +204,7 @@ func TestKitThatExistsIsRefused(t *testing.T) {
 
 	status, body := approve(t, url, `{"producer": "ærlig studios", "collection": "BUGS", "name": "ardanna"}`)
 
-	wantRefused(t, status, body, 409, "Ærlig Studios already has a kit named Ardanna")
+	wantRefused(t, status, body, 409, "ærlig studios already has a kit named ardanna")
 	wantUnchanged(t, drive, before)
 
 	// The same name in another collection is another kit.
@@ -213,28 +213,28 @@ func TestKitThatExistsIsRefused(t *testing.T) {
 
 func TestFolderThatIsTakenIsRefused(t *testing.T) {
 	drive := t.TempDir()
-	addFile(t, filepath.Join(drive, "library", "Loot Studios", "Ardanna", "notes.txt"), "mine")
-	addFile(t, filepath.Join(drive, "library", "Loot Studios", "Bugs", "kit.json"), `{
-		"name": "Bugs", "producer": "Loot Studios", "tags": [], "ingested": []
+	addFile(t, filepath.Join(drive, "library", "loot studios", "ardanna", "notes.txt"), "mine")
+	addFile(t, filepath.Join(drive, "library", "loot studios", "bugs", "kit.json"), `{
+		"name": "bugs", "producer": "loot studios", "tags": [], "ingested": []
 	}`)
 	url := startApp(t, drive)
 	addZip(t, drive, "a.zip", files{"body.stl": "solid"})
 	before := readFiles(t, drive)
 
 	status, body := approve(t, url, ardanna)
-	wantRefused(t, status, body, 409, "The folder Loot Studios/Ardanna already exists in the library")
+	wantRefused(t, status, body, 409, "The folder loot studios/ardanna already exists in the library")
 
-	status, body = approve(t, url, `{"producer": "Loot Studios", "collection": "Bugs", "name": "Beetle"}`)
-	wantRefused(t, status, body, 409, "The folder Loot Studios/Bugs/Beetle would be inside another kit")
+	status, body = approve(t, url, `{"producer": "loot studios", "collection": "bugs", "name": "beetle"}`)
+	wantRefused(t, status, body, 409, "The folder loot studios/bugs/beetle would be inside another kit")
 
 	wantUnchanged(t, drive, before)
 }
 
 func TestCharactersWindowsDoesNotAllowAreOnlyReplacedInTheFolder(t *testing.T) {
 	for _, test := range []struct{ name, folder string }{
-		{`Orc: "Boss" 1/2`, "Orc- -Boss- 1-2"},
+		{`orc: "boss" 1/2`, "orc- -boss- 1-2"},
 		{`<a>|b\\c?*`, "-a--b-c--"},
-		{"J.R.", "J.R-"},
+		{"j.r.", "j.r-"},
 		{"..", ".-"},
 	} {
 		drive := t.TempDir()
@@ -268,9 +268,9 @@ func TestSingleRootFolderIsLeftOut(t *testing.T) {
 		want files
 	}{
 		{"no root folder", want, want},
-		{"one root folder", files{"Ardanna/body.stl": "solid", "Ardanna/renders/front.jpg": "front"}, want},
+		{"one root folder", files{"ardanna/body.stl": "solid", "ardanna/renders/front.jpg": "front"}, want},
 		{"root folder beside __MACOSX", files{
-			"Ardanna/body.stl": "solid", "Ardanna/renders/front.jpg": "front", "__MACOSX/Ardanna/._body.stl": "mac",
+			"ardanna/body.stl": "solid", "ardanna/renders/front.jpg": "front", "__MACOSX/ardanna/._body.stl": "mac",
 		}, want},
 		{"only one is left out", files{"a/b/body.stl": "solid", "a/b/parts.zip": "zip"},
 			files{"b/body.stl": "solid", "b/parts.zip": "zip"}},
@@ -280,17 +280,17 @@ func TestSingleRootFolderIsLeftOut(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			drive := t.TempDir()
 			url := startApp(t, drive)
-			addZip(t, drive, "Ardanna.zip", test.zip)
-			addFolder(t, drive, "Bugs", test.zip)
+			addZip(t, drive, "ardanna.zip", test.zip)
+			addFolder(t, drive, "bugs", test.zip)
 
 			wantApproved(t, url, ardanna)
-			status, body := call(t, "POST", url+"/api/inbox/1/approve", `{"producer": "Loot Studios", "name": "Bugs"}`)
+			status, body := call(t, "POST", url+"/api/inbox/1/approve", `{"producer": "loot studios", "name": "bugs"}`)
 
 			if status != 201 {
 				t.Errorf("status is %d, want 201: %s", status, body)
 			}
-			wantFiles(t, filepath.Join(drive, "library", "Loot Studios", "Ardanna"), test.want)
-			wantFiles(t, filepath.Join(drive, "library", "Loot Studios", "Bugs"), test.want)
+			wantFiles(t, filepath.Join(drive, "library", "loot studios", "ardanna"), test.want)
+			wantFiles(t, filepath.Join(drive, "library", "loot studios", "bugs"), test.want)
 		})
 	}
 }
@@ -299,46 +299,46 @@ func TestDotFoldersInZipPathsAreIgnored(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
 	addZip(t, drive, "a.zip", files{
-		"./": "", "./Ardanna/": "", "./Ardanna/body.stl": "solid", "./Ardanna/./renders/front.jpg": "front",
-		"./__MACOSX/Ardanna/._body.stl": "mac",
+		"./": "", "./ardanna/": "", "./ardanna/body.stl": "solid", "./ardanna/./renders/front.jpg": "front",
+		"./__MACOSX/ardanna/._body.stl": "mac",
 	})
 
 	wantApproved(t, url, ardanna)
 
-	wantFiles(t, filepath.Join(drive, "library", "Loot Studios", "Ardanna"), files{
+	wantFiles(t, filepath.Join(drive, "library", "loot studios", "ardanna"), files{
 		"body.stl": "solid", "renders/front.jpg": "front",
 	})
 }
 
 func TestApprovedFolderIsCopiedAndThenMoved(t *testing.T) {
-	contents := files{"Ardanna/body.stl": "solid", "Ardanna/renders/front.jpg": "front"}
+	contents := files{"ardanna/body.stl": "solid", "ardanna/renders/front.jpg": "front"}
 	drive := t.TempDir()
 	url := startApp(t, drive)
-	addFolder(t, drive, "Ardanna v1.5", contents)
+	addFolder(t, drive, "ardanna v1.5", contents)
 
 	wantApproved(t, url, ardanna)
 
-	kit := filepath.Join(drive, "library", "Loot Studios", "Ardanna")
+	kit := filepath.Join(drive, "library", "loot studios", "ardanna")
 	wantFiles(t, kit, files{"body.stl": "solid", "renders/front.jpg": "front"})
 	wantFileJSON(t, filepath.Join(kit, "kit.json"), `{
-		"name": "Ardanna", "producer": "Loot Studios", "tags": [], "thumbnail": "renders/front.jpg", "ingested": []
+		"name": "ardanna", "producer": "loot studios", "tags": [], "thumbnail": "renders/front.jpg", "ingested": []
 	}`)
 	wantInbox(t, url, `[]`)
-	wantFiles(t, filepath.Join(drive, "_ingested", "Ardanna v1.5"), contents)
+	wantFiles(t, filepath.Join(drive, "_ingested", "ardanna v1.5"), contents)
 }
 
 func TestKitJSONInTheZipIsNotCopied(t *testing.T) {
-	for _, path := range []string{"kit.json", "./kit.json", "Ardanna/kit.json", "Ardanna/KIT.json", "./Ardanna/kit.json"} {
+	for _, path := range []string{"kit.json", "./kit.json", "ardanna/kit.json", "ardanna/KIT.json", "./ardanna/kit.json"} {
 		drive := t.TempDir()
 		url := startApp(t, drive)
 		addZip(t, drive, "a.zip", files{path: "not the app's", strings.TrimSuffix(path, filepath.Base(path)) + "body.stl": "solid"})
 
 		wantApproved(t, url, ardanna)
 
-		kit := filepath.Join(drive, "library", "Loot Studios", "Ardanna")
+		kit := filepath.Join(drive, "library", "loot studios", "ardanna")
 		wantFiles(t, kit, files{"body.stl": "solid"})
 		wantFileJSON(t, filepath.Join(kit, "kit.json"), `{
-			"name": "Ardanna", "producer": "Loot Studios", "tags": [],
+			"name": "ardanna", "producer": "loot studios", "tags": [],
 			"ingested": [{"file": "a.zip", "hash": "`+hashOf(t, filepath.Join(drive, "_ingested", "a.zip"))+`"}]
 		}`)
 	}
@@ -379,8 +379,8 @@ func TestOriginalGetsANumberWhenItsNameIsTaken(t *testing.T) {
 	zip := readFile(t, filepath.Join(drive, "_inbox", "Rock.zip"))
 
 	call(t, "GET", url+"/api/inbox", "")
-	call(t, "POST", url+"/api/inbox/0/approve", `{"producer": "Loot Studios", "name": "a"}`)
-	call(t, "POST", url+"/api/inbox/1/approve", `{"producer": "Loot Studios", "name": "b"}`)
+	call(t, "POST", url+"/api/inbox/0/approve", `{"producer": "loot studios", "name": "a"}`)
+	call(t, "POST", url+"/api/inbox/1/approve", `{"producer": "loot studios", "name": "b"}`)
 
 	wantFiles(t, ingested, files{
 		"Rock.zip":               "first",
