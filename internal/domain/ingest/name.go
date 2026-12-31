@@ -9,8 +9,9 @@ import (
 // starts or ends.
 var (
 	zipExtension   = regexp.MustCompile(`(?i)\.zip$`)
-	leadingNumbers = regexp.MustCompile(`^[\d -]+\b`)
 	droppedWords   = regexp.MustCompile(`(?i)\b(STL|LYS|Pre-Supported|Supported|Unsupported)\b *`)
+	emptyBrackets  = regexp.MustCompile(`\([ -]*\) *`)
+	leadingNumbers = regexp.MustCompile(`^[\d -]+\b`)
 )
 
 // suggestName turns a file name such as 1065_Princess.zip into Princess.
@@ -18,8 +19,11 @@ func suggestName(file string) string {
 	full := zipExtension.ReplaceAllString(file, "")
 	full = strings.ReplaceAll(full, "_", " ")
 
-	name := leadingNumbers.ReplaceAllString(full, "")
-	name = droppedWords.ReplaceAllString(name, "")
+	// The words go first, because they can leave empty brackets behind, or a
+	// number at the start.
+	name := droppedWords.ReplaceAllString(full, "")
+	name = emptyBrackets.ReplaceAllString(name, "")
+	name = leadingNumbers.ReplaceAllString(name, "")
 	name = strings.Trim(name, " -")
 	if name == "" {
 		return full
