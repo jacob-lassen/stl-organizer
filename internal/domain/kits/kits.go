@@ -109,7 +109,7 @@ func (s *Service) Add(kit Kit, zipOrFolder string, files map[string]string) (Kit
 
 // CheckIsNew refuses a kit that exists, or whose folder is taken.
 func (s *Service) CheckIsNew(kit Kit) error {
-	existing, err := s.repository.find("")
+	existing, err := s.repository.all()
 	if err != nil {
 		return err
 	}
@@ -151,21 +151,16 @@ func folderOf(kit Kit) string {
 	return path.Join(names...)
 }
 
-// All returns every kit in the library, sorted by name.
+// All returns every kit in the library, sorted by name. The kits are without
+// Thumbnail and Ingested, so saving one to kit.json would lose those.
 func (s *Service) All() ([]Kit, error) {
-	return s.repository.find("ORDER BY name, producer, collection")
+	return s.repository.all()
 }
 
-// Get returns one kit.
+// Get returns one kit. It is without Thumbnail and Ingested, so saving it to
+// kit.json would lose those.
 func (s *Service) Get(id int64) (Kit, error) {
-	found, err := s.repository.find("WHERE id = ?", id)
-	if err != nil {
-		return Kit{}, err
-	}
-	if len(found) == 0 {
-		return Kit{}, ErrGone
-	}
-	return found[0], nil
+	return s.repository.get(id)
 }
 
 // Picture returns the contents of one of a kit's picture files. n is its place
@@ -192,7 +187,7 @@ func (s *Service) OpenFolder(id int64) error {
 
 // Producers returns every producer in the library, sorted by name.
 func (s *Service) Producers() ([]Producer, error) {
-	kits, err := s.repository.find("ORDER BY producer, collection, id")
+	kits, err := s.repository.allByProducer()
 	if err != nil {
 		return nil, err
 	}

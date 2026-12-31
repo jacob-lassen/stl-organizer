@@ -63,7 +63,8 @@ func (r repository) readFiles(library string) ([]*Kit, error) {
 }
 
 // picturesIn returns the path of every picture in a kit's folder, the thumbnail
-// first. The thumbnail can be written by hand, so also with \ instead of /.
+// first. The thumbnail can be written by hand, so also with \ instead of /, and in
+// another case, which Windows ignores.
 func picturesIn(folder, thumbnail string) ([]string, error) {
 	files, err := disk.ListFiles(folder)
 	thumbnail = strings.ReplaceAll(thumbnail, `\`, "/")
@@ -71,7 +72,7 @@ func picturesIn(folder, thumbnail string) ([]string, error) {
 	for _, file := range files {
 		switch {
 		case !IsPicture(file):
-		case file == thumbnail:
+		case strings.EqualFold(file, thumbnail):
 			pictures = slices.Insert(pictures, 0, file)
 		default:
 			pictures = append(pictures, file)
@@ -126,6 +127,28 @@ func (r repository) add(kits ...*Kit) error {
 		}
 	}
 	return tx.Commit()
+}
+
+// all returns every kit, sorted by name.
+func (r repository) all() ([]Kit, error) {
+	return r.find("ORDER BY name, producer, collection")
+}
+
+// allByProducer returns every kit, sorted by producer and collection.
+func (r repository) allByProducer() ([]Kit, error) {
+	return r.find("ORDER BY producer, collection, id")
+}
+
+// get returns one kit, or ErrGone.
+func (r repository) get(id int64) (Kit, error) {
+	found, err := r.find("WHERE id = ?", id)
+	if err != nil {
+		return Kit{}, err
+	}
+	if len(found) == 0 {
+		return Kit{}, ErrGone
+	}
+	return found[0], nil
 }
 
 // find returns the kits that the end of a query asks for, such as ORDER BY name.

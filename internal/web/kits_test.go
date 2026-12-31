@@ -124,6 +124,7 @@ func TestStartupUsesTheFolderAndThumbnailOnTheDrive(t *testing.T) {
 	}{
 		{`renders/b.jpg`, []string{"b", "a"}},
 		{`renders\\b.jpg`, []string{"b", "a"}}, // the way Windows writes a path
+		{`Renders/B.JPG`, []string{"b", "a"}},  // Windows ignores case
 	} {
 		addKit(t, drive, "moved", `{
 			"name": "ardanna", "producer": "loot studios", "tags": ["orc"], "thumbnail": "`+test.thumbnail+`"
