@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/jacob-lassen/stl-organizer/internal/domain/ingest"
 	"github.com/jacob-lassen/stl-organizer/internal/domain/tags"
 )
 
@@ -29,6 +30,9 @@ func New(drive string, page fs.FS) (http.Handler, error) {
 	mux.HandleFunc("GET /api/tags", tagEndpoints.list)
 	mux.HandleFunc("POST /api/tags", tagEndpoints.add)
 	mux.HandleFunc("DELETE /api/tags/{name}", tagEndpoints.remove)
+	inboxEndpoints := inboxAPI{ingest.New(filepath.Join(drive, "_inbox"))}
+	mux.HandleFunc("GET /api/inbox", inboxEndpoints.list)
+	mux.HandleFunc("GET /api/inbox/{id}/picture", inboxEndpoints.picture)
 	mux.Handle("GET /", http.FileServerFS(page))
 	return mux, nil
 }

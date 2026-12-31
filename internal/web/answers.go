@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/jacob-lassen/stl-organizer/internal/domain/ingest"
 	"github.com/jacob-lassen/stl-organizer/internal/domain/tags"
 )
 
@@ -22,6 +23,8 @@ func writeError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, errNotJSON), errors.Is(err, tags.ErrNoName):
 		status = http.StatusBadRequest
+	case errors.Is(err, ingest.ErrGone):
+		status = http.StatusNotFound
 	case errors.Is(err, tags.ErrTagExists), errors.Is(err, tags.ErrPredefinedTag):
 		status = http.StatusConflict
 	}
