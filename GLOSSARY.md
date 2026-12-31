@@ -7,8 +7,14 @@ A local app that lives on an external drive and makes printable models easy to f
 **Kit**:
 One thing you would pick to print. It gets one card in the app.
 
+**Producer**:
+Who made a kit. Every kit has one.
+
+**Collection**:
+A named set of kits from one producer. A kit can be without one.
+
 **Ingest**:
-The whole way from files dropped in the Inbox to approved kits in the library, including suggesting, correcting and approving them.
+The whole way from files dropped in the Inbox to approved kits in the library, including naming, tagging and approving them.
 _Avoid_: Import, intake
 
 **Inbox**:
