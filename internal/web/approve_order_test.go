@@ -148,13 +148,12 @@ func TestKitJSONIsWrittenBeforeTheDatabase(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
 	addZip(t, drive, "a.zip", files{"body.stl": "solid"})
-	unlock := lockDatabase(t, drive)
+	refuseKitsInDatabase(t, drive)
 
 	status, body := approve(t, url, ardanna)
-	unlock()
 
-	if status != 500 || !strings.Contains(body, "locked") {
-		t.Errorf("got %d %s, want 500 and that the database is locked", status, body)
+	if status != 500 || !strings.Contains(body, "refused by the test") {
+		t.Errorf("got %d %s, want 500 and that the database refused the kit", status, body)
 	}
 	kit := filepath.Join(drive, "library", "Loot Studios", "Ardanna")
 	wantFiles(t, kit, files{"body.stl": "solid"})
@@ -162,21 +161,19 @@ func TestKitJSONIsWrittenBeforeTheDatabase(t *testing.T) {
 	wantInbox(t, url, `[{"id": 0, "name": "a", "file": "a.zip", "status": "ready"}]`)
 }
 
-// lockDatabase lets the app read its database but not change it.
-func lockDatabase(t *testing.T, drive string) (unlock func()) {
+// refuseKitsInDatabase lets the app read its database but not add kits to it.
+func refuseKitsInDatabase(t *testing.T, drive string) {
 	t.Helper()
 
-	db, err := sql.Open("sqlite", filepath.Join(drive, "_data", "index.db")+"?_txlock=immediate")
+	db, err := sql.Open("sqlite", filepath.Join(drive, "_data", "index.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	tx, err := db.Begin()
+	defer db.Close()
+	_, err = db.Exec(`CREATE TRIGGER refuse BEFORE INSERT ON kits
+		BEGIN SELECT RAISE(ABORT, 'refused by the test'); END`)
 	if err != nil {
 		t.Fatal(err)
-	}
-	return func() {
-		tx.Rollback()
-		db.Close()
 	}
 }
 
