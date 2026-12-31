@@ -33,13 +33,17 @@
   }
 
   async function approve() {
-    form.ingesting = true
+    // Another item can be open when the ingest is done, and then id and form
+    // are that item's.
+    const approvedId = id
+    const approvedForm = form
+    approvedForm.ingesting = true
     try {
-      const { producer, collection, name, tags } = form
-      await api('POST', `inbox/${id}/approve`, { producer, collection, name, tags })
-      await approved(id)
+      const { producer, collection, name, tags } = approvedForm
+      await api('POST', `inbox/${approvedId}/approve`, { producer, collection, name, tags })
+      await approved(approvedId)
     } finally {
-      form.ingesting = false
+      approvedForm.ingesting = false
     }
   }
 </script>
