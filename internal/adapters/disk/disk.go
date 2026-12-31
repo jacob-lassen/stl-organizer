@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -50,6 +51,12 @@ func Exists(path string) bool {
 func IsFolder(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
+}
+
+// OpenInExplorer opens a folder in a Windows Explorer window. It doesn't wait
+// for Explorer, whose exit code says nothing: it is 1 when all went well too.
+func OpenInExplorer(folder string) error {
+	return exec.Command("explorer.exe", folder).Start()
 }
 
 // Hash returns the SHA-256 hash of a file.

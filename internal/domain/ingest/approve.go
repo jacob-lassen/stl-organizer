@@ -45,7 +45,7 @@ func (s *Service) Approve(id int, kit kits.Kit) (kits.Kit, error) {
 			continue // the app writes its own
 		}
 		pathsInKit[file] = path
-		if isPicture(path) {
+		if kits.IsPicture(path) {
 			kit.Pictures = append(kit.Pictures, path)
 		}
 	}

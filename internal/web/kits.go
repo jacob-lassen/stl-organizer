@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/jacob-lassen/stl-organizer/internal/domain/kits"
 )
@@ -16,14 +17,89 @@ type producer struct {
 	Collections []string `json:"collections"`
 }
 
-type kitDetail struct {
+type kit struct {
 	ID         int64    `json:"id"`
 	Name       string   `json:"name"`
 	Producer   string   `json:"producer"`
 	Collection string   `json:"collection"`
 	Tags       []string `json:"tags"`
 	Thumbnail  string   `json:"thumbnail,omitempty"`
-	Pictures   []string `json:"pictures"`
+}
+
+type kitDetail struct {
+	kit
+	Pictures []string `json:"pictures"`
+}
+
+func (api kitsAPI) list(w http.ResponseWriter, r *http.Request) {
+	all, err := api.kits.All()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	result := []kit{}
+	for _, k := range all {
+		result = append(result, withPictures(k).kit)
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (api kitsAPI) get(w http.ResponseWriter, r *http.Request) {
+	id, err := kitID(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	found, err := api.kits.Get(id)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, withPictures(found))
+}
+
+func (api kitsAPI) picture(w http.ResponseWriter, r *http.Request) {
+	id, err := kitID(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	n, err := strconv.Atoi(r.PathValue("n"))
+	if err != nil {
+		writeError(w, kits.ErrGone)
+		return
+	}
+	picture, err := api.kits.Picture(id, n)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	// Not http.ServeFile: it lets the browser keep the picture, and after a
+	// restart the same URL can be another kit's.
+	w.Write(picture)
+}
+
+func (api kitsAPI) openFolder(w http.ResponseWriter, r *http.Request) {
+	id, err := kitID(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	if err := api.kits.OpenFolder(id); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// kitID returns the id in an endpoint's path. No kit has an id that is not a
+// number.
+func kitID(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0, kits.ErrGone
+	}
+	return id, nil
 }
 
 func (api kitsAPI) producers(w http.ResponseWriter, r *http.Request) {
@@ -39,19 +115,16 @@ func (api kitsAPI) producers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
-func withPictures(kit kits.Kit) kitDetail {
+// withPictures returns a kit with the URLs of its pictures.
+func withPictures(k kits.Kit) kitDetail {
 	detail := kitDetail{
-		ID:         kit.ID,
-		Name:       kit.Name,
-		Producer:   kit.Producer,
-		Collection: kit.Collection,
-		Tags:       kit.Tags,
-		Pictures:   []string{},
+		kit:      kit{ID: k.ID, Name: k.Name, Producer: k.Producer, Collection: k.Collection, Tags: k.Tags},
+		Pictures: []string{},
 	}
-	for n := range kit.Pictures {
-		detail.Pictures = append(detail.Pictures, fmt.Sprintf("/api/kits/%d/pictures/%d", kit.ID, n))
+	for n := range k.Pictures {
+		detail.Pictures = append(detail.Pictures, fmt.Sprintf("/api/kits/%d/pictures/%d", k.ID, n))
 	}
-	if kit.Thumbnail != "" {
+	if len(detail.Pictures) > 0 {
 		detail.Thumbnail = detail.Pictures[0]
 	}
 	return detail

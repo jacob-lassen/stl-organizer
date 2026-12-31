@@ -20,6 +20,7 @@ var (
 	ErrKitExists        = errors.New("already has a kit named")
 	ErrFolderExists     = errors.New("already exists in the library")
 	ErrInsideKit        = errors.New("would be inside another kit")
+	ErrGone             = errors.New("This kit or its picture is gone")
 	ErrTagInUse         = errors.New("is on a kit and can't be removed")
 )
 
@@ -34,6 +35,7 @@ type Kit struct {
 	Thumbnail  string     `json:"thumbnail,omitempty"` // path in the kit's folder
 	Pictures   []string   `json:"-"`                   // paths in the kit's folder, the thumbnail first
 	Ingested   []Ingested `json:"ingested"`
+	folder     string     // where its kit.json is
 }
 
 // Ingested is a zip whose files are in the kit.
@@ -98,7 +100,8 @@ func Clean(kit Kit) (Kit, error) {
 // the kit. The kit must have passed Clean and CheckIsNew. files has the path of
 // each file, and its path in the kit's folder.
 func (s *Service) Add(kit Kit, zipOrFolder string, files map[string]string) (Kit, error) {
-	if err := s.repository.writeFiles(kit, filepath.Join(s.library, folderOf(kit)), zipOrFolder, files); err != nil {
+	kit.folder = filepath.Join(s.library, folderOf(kit))
+	if err := s.repository.writeFiles(kit, zipOrFolder, files); err != nil {
 		return kit, err
 	}
 	return kit, s.index(&kit)
@@ -106,7 +109,7 @@ func (s *Service) Add(kit Kit, zipOrFolder string, files map[string]string) (Kit
 
 // CheckIsNew refuses a kit that exists, or whose folder is taken.
 func (s *Service) CheckIsNew(kit Kit) error {
-	existing, err := s.repository.all()
+	existing, err := s.repository.find("")
 	if err != nil {
 		return err
 	}
@@ -148,9 +151,48 @@ func folderOf(kit Kit) string {
 	return path.Join(names...)
 }
 
+// All returns every kit in the library, sorted by name.
+func (s *Service) All() ([]Kit, error) {
+	return s.repository.find("ORDER BY name, producer, collection")
+}
+
+// Get returns one kit.
+func (s *Service) Get(id int64) (Kit, error) {
+	found, err := s.repository.find("WHERE id = ?", id)
+	if err != nil {
+		return Kit{}, err
+	}
+	if len(found) == 0 {
+		return Kit{}, ErrGone
+	}
+	return found[0], nil
+}
+
+// Picture returns the contents of one of a kit's picture files. n is its place
+// in Pictures.
+func (s *Service) Picture(id int64, n int) ([]byte, error) {
+	kit, err := s.Get(id)
+	if err != nil {
+		return nil, err
+	}
+	if n < 0 || n >= len(kit.Pictures) {
+		return nil, ErrGone
+	}
+	return disk.ReadFile(kit.folder, kit.Pictures[n])
+}
+
+// OpenFolder opens a kit's folder in Explorer.
+func (s *Service) OpenFolder(id int64) error {
+	kit, err := s.Get(id)
+	if err != nil {
+		return err
+	}
+	return disk.OpenInExplorer(kit.folder)
+}
+
 // Producers returns every producer in the library, sorted by name.
 func (s *Service) Producers() ([]Producer, error) {
-	kits, err := s.repository.all()
+	kits, err := s.repository.find("ORDER BY producer, collection, id")
 	if err != nil {
 		return nil, err
 	}

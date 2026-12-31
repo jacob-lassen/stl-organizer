@@ -25,7 +25,7 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, errNotJSON), errors.Is(err, tags.ErrNoName), errors.Is(err, kits.ErrNoProducerOrName),
 		errors.Is(err, ingest.ErrOutsideKit):
 		status = http.StatusBadRequest
-	case errors.Is(err, ingest.ErrGone):
+	case errors.Is(err, ingest.ErrGone), errors.Is(err, kits.ErrGone):
 		status = http.StatusNotFound
 	case errors.Is(err, tags.ErrTagExists), errors.Is(err, tags.ErrPredefinedTag),
 		errors.Is(err, kits.ErrKitExists), errors.Is(err, kits.ErrFolderExists), errors.Is(err, kits.ErrInsideKit),
