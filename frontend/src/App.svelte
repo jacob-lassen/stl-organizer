@@ -40,7 +40,7 @@
 
 <main class={{ inbox: current === 'Inbox' }}>
   {#if current === 'Inbox'}
-    <Inbox items={inbox} />
+    <Inbox items={inbox} reload={loadInbox} />
   {:else if current === 'Tags'}
     <Tags />
   {/if}

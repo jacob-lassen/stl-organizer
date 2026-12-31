@@ -42,7 +42,7 @@
     <h2>{section.title}</h2>
     <div class="tags">
       {#each section.tags as tag (tag.name)}
-        {#if section.removable}
+        {#if section.removable && tag.kits === 0}
           <button
             class="tag"
             title="Not used. Click to remove"
