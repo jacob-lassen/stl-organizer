@@ -15,9 +15,7 @@ func Create(path string) (*sql.DB, error) {
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	// Without synchronous, a power cut can break the file. That is fine for a
-	// database that is made again at every startup, and saving is much faster.
-	db, err := sql.Open("sqlite", path+"?_pragma=synchronous(off)")
+	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		return nil, err
 	}
