@@ -28,7 +28,8 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ingest.ErrGone):
 		status = http.StatusNotFound
 	case errors.Is(err, tags.ErrTagExists), errors.Is(err, tags.ErrPredefinedTag),
-		errors.Is(err, kits.ErrKitExists), errors.Is(err, kits.ErrFolderExists), errors.Is(err, kits.ErrInsideKit):
+		errors.Is(err, kits.ErrKitExists), errors.Is(err, kits.ErrFolderExists), errors.Is(err, kits.ErrInsideKit),
+		errors.Is(err, kits.ErrTagInUse):
 		status = http.StatusConflict
 	}
 	writeJSON(w, status, map[string]string{"error": err.Error()})

@@ -26,6 +26,23 @@ func ZipsAndFolders(folder string) ([]string, error) {
 	return names, nil
 }
 
+// FindFiles returns the path of every file with a name, anywhere inside a
+// folder. It does not look further inside a folder that has the file.
+func FindFiles(folder, name string) ([]string, error) {
+	var found []string
+	err := filepath.WalkDir(folder, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if file := filepath.Join(path, name); entry.IsDir() && Exists(file) {
+			found = append(found, file)
+			return fs.SkipDir
+		}
+		return nil
+	})
+	return found, err
+}
+
 // ListFiles returns the path of every file inside a zip or folder, such as
 // renders/front.jpg, sorted by path. A zip is not unpacked.
 func ListFiles(zipOrFolder string) ([]string, error) {

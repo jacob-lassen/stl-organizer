@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/jacob-lassen/stl-organizer/internal/adapters/disk"
@@ -19,6 +20,7 @@ var (
 	ErrKitExists    = errors.New("already has a kit named")
 	ErrFolderExists = errors.New("already exists in the library")
 	ErrInsideKit    = errors.New("would be inside another kit")
+	ErrTagInUse     = errors.New("is on a kit and can't be removed")
 )
 
 // Kit is one kit in the library. The fields with a JSON name are saved in the
@@ -43,14 +45,40 @@ type Ingested struct {
 // Service adds and finds kits.
 type Service struct {
 	library    string
+	tags       *tags.Service
 	repository repository
 }
 
-// New uses library as the folder that has the kits, and an empty db to find
-// them in.
-func New(library string, db *sql.DB) (*Service, error) {
-	s := &Service{library: library, repository: repository{db}}
-	return s, s.repository.createTables()
+// Producer is someone who made kits, with the collections they are in.
+type Producer struct {
+	Name        string
+	Collections []string
+}
+
+// New uses library as the folder that has the kits. It fills db, which must be
+// empty, with every kit in there.
+func New(library string, db *sql.DB, tags *tags.Service) (*Service, error) {
+	s := &Service{library: library, tags: tags, repository: repository{db}}
+	if err := s.repository.createTables(); err != nil {
+		return nil, err
+	}
+	kits, err := s.repository.readFiles(library)
+	if err != nil {
+		return nil, err
+	}
+	return s, s.index(kits...)
+}
+
+// index makes saved kits findable, and their tags part of the tag list.
+func (s *Service) index(kits ...*Kit) error {
+	if err := s.repository.add(kits...); err != nil {
+		return err
+	}
+	var names []string
+	for _, kit := range kits {
+		names = append(names, kit.Tags...)
+	}
+	return s.tags.AddMissing(names)
 }
 
 // Add copies files from inside a zip or folder to a new kit's folder, and saves
@@ -60,17 +88,16 @@ func (s *Service) Add(kit Kit, zipOrFolder string, files map[string]string) (Kit
 	kit.Producer = strings.TrimSpace(kit.Producer)
 	kit.Collection = strings.TrimSpace(kit.Collection)
 	kit.Tags = tags.Clean(kit.Tags)
-	if kit.Name == "" || kit.Producer == "" {
-		return kit, ErrMissing
+	if err := kit.check(); err != nil {
+		return kit, err
 	}
-
 	if err := s.checkIsNew(kit); err != nil {
 		return kit, err
 	}
 	if err := s.repository.writeFiles(kit, filepath.Join(s.library, folderOf(kit)), zipOrFolder, files); err != nil {
 		return kit, err
 	}
-	return kit, s.repository.add(&kit)
+	return kit, s.index(&kit)
 }
 
 func (s *Service) checkIsNew(kit Kit) error {
@@ -96,6 +123,13 @@ func (s *Service) checkIsNew(kit Kit) error {
 	return nil
 }
 
+func (k Kit) check() error {
+	if k.Name == "" || k.Producer == "" {
+		return ErrMissing
+	}
+	return nil
+}
+
 // isSameAs ignores upper and lower case, because Windows folders do too.
 func (k Kit) isSameAs(other Kit) bool {
 	return strings.EqualFold(k.Producer, other.Producer) &&
@@ -117,4 +151,44 @@ func folderOf(kit Kit) string {
 		}
 	}
 	return path.Join(names...)
+}
+
+// Producers returns every producer in the library, sorted by name.
+func (s *Service) Producers() ([]Producer, error) {
+	kits, err := s.repository.all()
+	if err != nil {
+		return nil, err
+	}
+	var producers []Producer
+	for _, kit := range kits {
+		i := slices.IndexFunc(producers, func(p Producer) bool { return strings.EqualFold(p.Name, kit.Producer) })
+		if i < 0 {
+			i = len(producers)
+			producers = append(producers, Producer{Name: kit.Producer, Collections: []string{}})
+		}
+		producer := &producers[i]
+		isListed := func(collection string) bool { return strings.EqualFold(collection, kit.Collection) }
+		if kit.Collection != "" && !slices.ContainsFunc(producer.Collections, isListed) {
+			producer.Collections = append(producer.Collections, kit.Collection)
+		}
+	}
+	return producers, nil
+}
+
+// KitsPerTag returns the number of kits with each tag. Tags without kits are
+// not in it.
+func (s *Service) KitsPerTag() (map[string]int, error) {
+	return s.repository.kitsPerTag()
+}
+
+// RemoveTag takes a loose tag out of the tag list, if no kit has it.
+func (s *Service) RemoveTag(name string) error {
+	kits, err := s.KitsPerTag()
+	if err != nil {
+		return err
+	}
+	if kits[name] > 0 {
+		return fmt.Errorf("%q %w", name, ErrTagInUse)
+	}
+	return s.tags.Remove(name)
 }

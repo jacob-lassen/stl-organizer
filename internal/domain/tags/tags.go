@@ -71,6 +71,27 @@ func (s *Service) Add(name string) error {
 	return s.repository.save(list)
 }
 
+// AddMissing puts the names that are not in the list there as loose tags.
+func (s *Service) AddMissing(names []string) error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	list, err := s.repository.load()
+	if err != nil {
+		return err
+	}
+	before := len(list.Loose)
+	for _, name := range Clean(names) {
+		if list.placeOf(name) == "" {
+			list.Loose = append(list.Loose, name)
+		}
+	}
+	if len(list.Loose) == before {
+		return nil
+	}
+	return s.repository.save(list)
+}
+
 // Remove takes a loose tag out of the list.
 func (s *Service) Remove(name string) error {
 	s.mutex.Lock()

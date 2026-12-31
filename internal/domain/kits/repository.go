@@ -2,9 +2,11 @@ package kits
 
 import (
 	"database/sql"
+	"fmt"
 	"path/filepath"
 
 	"github.com/jacob-lassen/stl-organizer/internal/adapters/disk"
+	"github.com/jacob-lassen/stl-organizer/internal/domain/tags"
 )
 
 // repository keeps each kit in a kit.json in its folder, and in a database to
@@ -27,6 +29,28 @@ func (r repository) createTables() error {
 		);
 	`)
 	return err
+}
+
+// readFiles returns the kit in every kit.json in the library.
+func (r repository) readFiles(library string) ([]*Kit, error) {
+	paths, err := disk.FindFiles(library, "kit.json")
+	if err != nil {
+		return nil, err
+	}
+	var kits []*Kit
+	for _, path := range paths {
+		var kit Kit
+		err := disk.ReadJSON(path, &kit)
+		if err == nil {
+			err = kit.check()
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		kit.Tags = tags.Clean(kit.Tags)
+		kits = append(kits, &kit)
+	}
+	return kits, nil
 }
 
 // writeFiles fills a new kit's folder. If it fails, everything it wrote is
@@ -73,9 +97,13 @@ func (r repository) add(kits ...*Kit) error {
 	return tx.Commit()
 }
 
-// all returns the name, producer and collection of every kit.
+// all returns the name, producer and collection of every kit, sorted by
+// producer and collection.
 func (r repository) all() ([]Kit, error) {
-	rows, err := r.db.Query(`SELECT id, name, producer, collection FROM kits`)
+	rows, err := r.db.Query(`
+		SELECT id, name, producer, collection FROM kits
+		ORDER BY producer COLLATE NOCASE, collection COLLATE NOCASE, id
+	`)
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +116,25 @@ func (r repository) all() ([]Kit, error) {
 			return nil, err
 		}
 		kits = append(kits, kit)
+	}
+	return kits, rows.Err()
+}
+
+func (r repository) kitsPerTag() (map[string]int, error) {
+	rows, err := r.db.Query(`SELECT tag, count(*) FROM kit_tags GROUP BY tag`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	kits := map[string]int{}
+	for rows.Next() {
+		var tag string
+		var count int
+		if err := rows.Scan(&tag, &count); err != nil {
+			return nil, err
+		}
+		kits[tag] = count
 	}
 	return kits, rows.Err()
 }

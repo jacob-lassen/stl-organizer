@@ -2,9 +2,19 @@ package web
 
 import (
 	"fmt"
+	"net/http"
 
 	"github.com/jacob-lassen/stl-organizer/internal/domain/kits"
 )
+
+type kitsAPI struct {
+	kits *kits.Service
+}
+
+type producer struct {
+	Name        string   `json:"name"`
+	Collections []string `json:"collections"`
+}
 
 type kitDetail struct {
 	ID         int64    `json:"id"`
@@ -14,6 +24,19 @@ type kitDetail struct {
 	Tags       []string `json:"tags"`
 	Thumbnail  string   `json:"thumbnail,omitempty"`
 	Pictures   []string `json:"pictures"`
+}
+
+func (api kitsAPI) producers(w http.ResponseWriter, r *http.Request) {
+	producers, err := api.kits.Producers()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	result := []producer{}
+	for _, p := range producers {
+		result = append(result, producer(p))
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func withPictures(kit kits.Kit) kitDetail {
