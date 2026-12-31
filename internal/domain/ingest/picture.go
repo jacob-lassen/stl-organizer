@@ -1,12 +1,6 @@
 package ingest
 
-import (
-	"path"
-	"slices"
-	"strings"
-)
-
-var pictureExtensions = []string{".jpg", ".jpeg", ".png", ".webp"}
+import "github.com/jacob-lassen/stl-organizer/internal/domain/kits"
 
 // firstPicture returns the path of the first picture inside a zip or folder, or
 // "" if there is none. A zip that can't be read has none: it may still be on
@@ -17,13 +11,9 @@ func firstPicture(zipOrFolder string) string {
 		return ""
 	}
 	for _, file := range files {
-		if isPicture(file) {
+		if kits.IsPicture(file) {
 			return file
 		}
 	}
 	return ""
-}
-
-func isPicture(file string) bool {
-	return slices.Contains(pictureExtensions, strings.ToLower(path.Ext(file)))
 }

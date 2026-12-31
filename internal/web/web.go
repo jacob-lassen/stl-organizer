@@ -46,7 +46,12 @@ func New(drive string, page fs.FS) (http.Handler, error) {
 	mux.HandleFunc("GET /api/inbox", inboxEndpoints.list)
 	mux.HandleFunc("GET /api/inbox/{id}/picture", inboxEndpoints.picture)
 	mux.HandleFunc("POST /api/inbox/{id}/approve", inboxEndpoints.approve)
-	mux.HandleFunc("GET /api/producers", kitsAPI{kitService}.producers)
+	kitEndpoints := kitsAPI{kitService}
+	mux.HandleFunc("GET /api/kits", kitEndpoints.list)
+	mux.HandleFunc("GET /api/kits/{id}", kitEndpoints.get)
+	mux.HandleFunc("GET /api/kits/{id}/pictures/{n}", kitEndpoints.picture)
+	mux.HandleFunc("POST /api/kits/{id}/open-folder", kitEndpoints.openFolder)
+	mux.HandleFunc("GET /api/producers", kitEndpoints.producers)
 	mux.Handle("GET /", http.FileServerFS(page))
 	return mux, nil
 }
