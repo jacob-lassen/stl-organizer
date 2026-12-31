@@ -55,8 +55,14 @@ func IsFolder(path string) bool {
 
 // OpenInExplorer opens a folder in a Windows Explorer window. It doesn't wait
 // for Explorer, whose exit code says nothing: it is 1 when all went well too.
+//
+// Explorer starts in the folder and opens "." instead of getting the path. It
+// splits a path at a comma unless it is quoted, and Go only quotes a path with
+// spaces, tabs or quotes in it.
 func OpenInExplorer(folder string) error {
-	return exec.Command("explorer.exe", folder).Start()
+	explorer := exec.Command("explorer.exe", ".")
+	explorer.Dir = folder
+	return explorer.Start()
 }
 
 // Hash returns the SHA-256 hash of a file.
