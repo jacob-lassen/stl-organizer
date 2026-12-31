@@ -30,15 +30,15 @@ func (api tagsAPI) list(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	kits, err := api.kits.KitsPerTag()
+	kitsPerTag, err := api.kits.KitsPerTag()
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, tagList{
-		Type:    withKits(list.Type, kits),
-		Setting: withKits(list.Setting, kits),
-		Loose:   withKits(list.Loose, kits),
+		Type:    withKits(list.Type, kitsPerTag),
+		Setting: withKits(list.Setting, kitsPerTag),
+		Loose:   withKits(list.Loose, kitsPerTag),
 	})
 }
 
@@ -66,10 +66,10 @@ func (api tagsAPI) remove(w http.ResponseWriter, r *http.Request) {
 }
 
 // withKits adds the number of kits to each tag.
-func withKits(names []string, kits map[string]int) []tagWithKits {
+func withKits(names []string, kitsPerTag map[string]int) []tagWithKits {
 	result := []tagWithKits{}
 	for _, name := range names {
-		result = append(result, tagWithKits{Name: name, Kits: kits[name]})
+		result = append(result, tagWithKits{Name: name, Kits: kitsPerTag[name]})
 	}
 	return result
 }

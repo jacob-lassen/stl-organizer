@@ -22,7 +22,7 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 func writeError(w http.ResponseWriter, err error) {
 	status := http.StatusInternalServerError
 	switch {
-	case errors.Is(err, errNotJSON), errors.Is(err, tags.ErrNoName), errors.Is(err, kits.ErrMissing),
+	case errors.Is(err, errNotJSON), errors.Is(err, tags.ErrNoName), errors.Is(err, kits.ErrNoProducerOrName),
 		errors.Is(err, ingest.ErrOutsideKit):
 		status = http.StatusBadRequest
 	case errors.Is(err, ingest.ErrGone):

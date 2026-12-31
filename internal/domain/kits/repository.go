@@ -42,12 +42,12 @@ func (r repository) readFiles(library string) ([]*Kit, error) {
 		var kit Kit
 		err := disk.ReadJSON(path, &kit)
 		if err == nil {
-			err = kit.check()
+			err = kit.checkRequired()
 		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
-		kit.Tags = tags.Clean(kit.Tags)
+		kit.Tags = tags.CleanAll(kit.Tags)
 		kits = append(kits, &kit)
 	}
 	return kits, nil
@@ -127,14 +127,14 @@ func (r repository) kitsPerTag() (map[string]int, error) {
 	}
 	defer rows.Close()
 
-	kits := map[string]int{}
+	kitsPerTag := map[string]int{}
 	for rows.Next() {
 		var tag string
 		var count int
 		if err := rows.Scan(&tag, &count); err != nil {
 			return nil, err
 		}
-		kits[tag] = count
+		kitsPerTag[tag] = count
 	}
-	return kits, rows.Err()
+	return kitsPerTag, rows.Err()
 }

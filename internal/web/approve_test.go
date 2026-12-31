@@ -163,6 +163,37 @@ func TestApprovingAnItemThatIsGoneIsNotFound(t *testing.T) {
 	}
 }
 
+// A zip that can't be read shows what is checked before the app looks inside.
+func TestApprovingIsRefusedBeforeTheZipIsRead(t *testing.T) {
+	drive := t.TempDir()
+	addKit(t, drive, "Loot Studios/Bugs", `{"name": "Bugs", "producer": "Loot Studios", "tags": []}`)
+	addFile(t, filepath.Join(drive, "library", "Loot Studios", "Dragon", "notes.txt"), "mine")
+	url := startApp(t, drive)
+	addFile(t, filepath.Join(drive, "_inbox", "a.zip"), "not a zip")
+	addZip(t, drive, "b.zip", files{"body.stl": "solid"})
+	call(t, "GET", url+"/api/inbox", "")
+	removeFromInbox(t, drive, "b.zip")
+
+	for _, test := range []struct {
+		id, kit string
+		status  int
+		message string
+	}{
+		{"0", `{"name": "Ardanna"}`, 400, "A kit needs a producer and a name"},
+		{"1", `{"name": "Ardanna"}`, 400, "A kit needs a producer and a name"},
+		{"1", `{"producer": "Loot Studios", "name": "Bugs"}`, 404, "This Inbox item or its picture is gone"},
+		{"0", `{"producer": "Loot Studios", "name": "Bugs"}`, 409, "Loot Studios already has a kit named Bugs"},
+		{"0", `{"producer": "Loot Studios", "name": "Dragon"}`, 409,
+			"The folder Loot Studios/Dragon already exists in the library"},
+		{"0", `{"producer": "Loot Studios", "collection": "Bugs", "name": "Beetle"}`, 409,
+			"The folder Loot Studios/Bugs/Beetle would be inside another kit"},
+	} {
+		status, body := call(t, "POST", url+"/api/inbox/"+test.id+"/approve", test.kit)
+
+		wantRefused(t, status, body, test.status, test.message)
+	}
+}
+
 func TestKitThatExistsIsRefused(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)

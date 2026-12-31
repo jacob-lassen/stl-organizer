@@ -71,7 +71,8 @@ func (s *Service) Add(name string) error {
 	return s.repository.save(list)
 }
 
-// AddMissing puts the names that are not in the list there as loose tags.
+// AddMissing puts the names that are not in the list there as loose tags. The
+// names must have been through CleanAll.
 func (s *Service) AddMissing(names []string) error {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -81,7 +82,7 @@ func (s *Service) AddMissing(names []string) error {
 		return err
 	}
 	before := len(list.Loose)
-	for _, name := range Clean(names) {
+	for _, name := range names {
 		if list.placeOf(name) == "" {
 			list.Loose = append(list.Loose, name)
 		}
@@ -108,9 +109,9 @@ func (s *Service) Remove(name string) error {
 	return s.repository.save(list)
 }
 
-// Clean returns names the way tags are saved, without empty ones and
+// CleanAll returns names the way tags are saved, without empty ones and
 // duplicates.
-func Clean(names []string) []string {
+func CleanAll(names []string) []string {
 	result := []string{}
 	for _, name := range names {
 		name = clean(name)

@@ -16,11 +16,11 @@ import (
 )
 
 var (
-	ErrMissing      = errors.New("A kit needs a producer and a name")
-	ErrKitExists    = errors.New("already has a kit named")
-	ErrFolderExists = errors.New("already exists in the library")
-	ErrInsideKit    = errors.New("would be inside another kit")
-	ErrTagInUse     = errors.New("is on a kit and can't be removed")
+	ErrNoProducerOrName = errors.New("A kit needs a producer and a name")
+	ErrKitExists        = errors.New("already has a kit named")
+	ErrFolderExists     = errors.New("already exists in the library")
+	ErrInsideKit        = errors.New("would be inside another kit")
+	ErrTagInUse         = errors.New("is on a kit and can't be removed")
 )
 
 // Kit is one kit in the library. The fields with a JSON name are saved in the
@@ -81,26 +81,28 @@ func (s *Service) index(kits ...*Kit) error {
 	return s.tags.AddMissing(names)
 }
 
-// Add copies files from inside a zip or folder to a new kit's folder, and saves
-// the kit. files has the path of each file, and its path in the kit's folder.
-func (s *Service) Add(kit Kit, zipOrFolder string, files map[string]string) (Kit, error) {
+// Clean returns what a user filled in for a kit the way it is saved. It is
+// refused if something required is missing.
+func Clean(kit Kit) (Kit, error) {
 	kit.Name = strings.TrimSpace(kit.Name)
 	kit.Producer = strings.TrimSpace(kit.Producer)
 	kit.Collection = strings.TrimSpace(kit.Collection)
-	kit.Tags = tags.Clean(kit.Tags)
-	if err := kit.check(); err != nil {
-		return kit, err
-	}
-	if err := s.checkIsNew(kit); err != nil {
-		return kit, err
-	}
+	kit.Tags = tags.CleanAll(kit.Tags)
+	return kit, kit.checkRequired()
+}
+
+// Add copies files from inside a zip or folder to a new kit's folder, and saves
+// the kit. The kit must have passed Clean and CheckIsNew. files has the path of
+// each file, and its path in the kit's folder.
+func (s *Service) Add(kit Kit, zipOrFolder string, files map[string]string) (Kit, error) {
 	if err := s.repository.writeFiles(kit, filepath.Join(s.library, folderOf(kit)), zipOrFolder, files); err != nil {
 		return kit, err
 	}
 	return kit, s.index(&kit)
 }
 
-func (s *Service) checkIsNew(kit Kit) error {
+// CheckIsNew refuses a kit that exists, or whose folder is taken.
+func (s *Service) CheckIsNew(kit Kit) error {
 	existing, err := s.repository.all()
 	if err != nil {
 		return err
@@ -123,9 +125,9 @@ func (s *Service) checkIsNew(kit Kit) error {
 	return nil
 }
 
-func (k Kit) check() error {
+func (k Kit) checkRequired() error {
 	if k.Name == "" || k.Producer == "" {
-		return ErrMissing
+		return ErrNoProducerOrName
 	}
 	return nil
 }
@@ -183,11 +185,11 @@ func (s *Service) KitsPerTag() (map[string]int, error) {
 
 // RemoveTag takes a loose tag out of the tag list, if no kit has it.
 func (s *Service) RemoveTag(name string) error {
-	kits, err := s.KitsPerTag()
+	kitsPerTag, err := s.KitsPerTag()
 	if err != nil {
 		return err
 	}
-	if kits[name] > 0 {
+	if kitsPerTag[name] > 0 {
 		return fmt.Errorf("%q %w", name, ErrTagInUse)
 	}
 	return s.tags.Remove(name)

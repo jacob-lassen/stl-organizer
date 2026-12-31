@@ -14,6 +14,10 @@ func (s *Service) Approve(id int, kit kits.Kit) (kits.Kit, error) {
 	s.approving.Lock()
 	defer s.approving.Unlock()
 
+	kit, err := kits.Clean(kit)
+	if err != nil {
+		return kit, err
+	}
 	file, err := s.fileOf(id)
 	if err != nil {
 		return kit, err
@@ -21,6 +25,9 @@ func (s *Service) Approve(id int, kit kits.Kit) (kits.Kit, error) {
 	item := filepath.Join(s.inbox, file)
 	if !disk.Exists(item) {
 		return kit, ErrGone
+	}
+	if err := s.kits.CheckIsNew(kit); err != nil {
+		return kit, err
 	}
 	files, err := listFiles(item)
 	if err != nil {
