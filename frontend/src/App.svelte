@@ -1,10 +1,25 @@
 <script>
+  import { onMount } from 'svelte'
+  import { api } from './api.js'
+  import Inbox from './Inbox.svelte'
   import Tags from './Tags.svelte'
   import Toaster from './Toaster.svelte'
 
   const pages = ['Browse', 'Inbox', 'Tags']
 
   let current = $state('Browse')
+  let inbox = $state([])
+
+  // Asks again and again, so dropped files appear by themselves. It is done
+  // here and not on the Inbox page, because the menu shows the number of items.
+  onMount(() => {
+    loadInbox()
+    setInterval(loadInbox, 2000)
+  })
+
+  async function loadInbox() {
+    inbox = await api('GET', 'inbox')
+  }
 </script>
 
 <nav>
@@ -16,12 +31,17 @@
       onclick={() => (current = page)}
     >
       {page}
+      {#if page === 'Inbox' && inbox.length > 0}
+        <span>{inbox.length}</span>
+      {/if}
     </button>
   {/each}
 </nav>
 
-<main>
-  {#if current === 'Tags'}
+<main class={{ inbox: current === 'Inbox' }}>
+  {#if current === 'Inbox'}
+    <Inbox items={inbox} />
+  {:else if current === 'Tags'}
     <Tags />
   {/if}
 </main>
@@ -47,6 +67,8 @@
   }
 
   button {
+    display: flex;
+    justify-content: space-between;
     padding: 8px 10px;
     border: 0;
     border-radius: var(--corner);
@@ -69,5 +91,11 @@
     min-width: 0;
     padding: 22px;
     overflow: auto;
+  }
+
+  /* The Inbox page fills the space with a list and an open item that scroll separately. */
+  main.inbox {
+    display: flex;
+    padding: 0;
   }
 </style>
