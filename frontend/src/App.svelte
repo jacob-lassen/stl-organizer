@@ -1,4 +1,7 @@
 <script>
+  import Tags from './Tags.svelte'
+  import Toaster from './Toaster.svelte'
+
   const pages = ['Browse', 'Inbox', 'Tags']
 
   let current = $state('Browse')
@@ -17,7 +20,13 @@
   {/each}
 </nav>
 
-<main></main>
+<main>
+  {#if current === 'Tags'}
+    <Tags />
+  {/if}
+</main>
+
+<Toaster />
 
 <style>
   nav {

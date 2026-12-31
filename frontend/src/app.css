@@ -3,9 +3,12 @@
   --page: #2b2b2c;
   --menu: #212122;
   --hover: #414143;
+  --border: #5e5e60;
   --text: #efefee;
+  --quiet: #adadab;
   --selected: #f2f2f0;
   --selected-text: #1d1d1e;
+  --warning: #f0b86a;
   --corner: 3px;
 }
 
@@ -22,8 +25,40 @@ body {
   font: 15px/1.45 'Hanken Grotesk Variable', sans-serif;
 }
 
-button {
+h1,
+h2 {
+  font-weight: 600;
+  line-height: 1.12;
+}
+
+h1 {
+  margin: 0 0 14px;
+  font-size: 22px;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+}
+
+button,
+input {
   font: inherit;
   color: inherit;
+}
+
+button {
   cursor: pointer;
+}
+
+input {
+  padding: 0.5em 0.7em;
+  border: 1px solid var(--border);
+  border-radius: var(--corner);
+  background: var(--menu);
+}
+
+::placeholder {
+  color: var(--quiet);
+  opacity: 1;
 }
