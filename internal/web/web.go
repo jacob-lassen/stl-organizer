@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+
+	"github.com/jacob-lassen/stl-organizer/internal/domain/tags"
 )
 
 // New creates the app's folders on the drive if they are missing, and returns
@@ -17,7 +19,16 @@ func New(drive string, page fs.FS) (http.Handler, error) {
 		}
 	}
 
+	tagService, err := tags.New(filepath.Join(drive, "_data", "tags.json"))
+	if err != nil {
+		return nil, err
+	}
+
 	mux := http.NewServeMux()
+	tagsAPI := tagsAPI{tagService}
+	mux.HandleFunc("GET /api/tags", tagsAPI.list)
+	mux.HandleFunc("POST /api/tags", tagsAPI.add)
+	mux.HandleFunc("DELETE /api/tags/{name}", tagsAPI.remove)
 	mux.Handle("GET /", http.FileServerFS(page))
 	return mux, nil
 }

@@ -1,0 +1,29 @@
+package web
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"github.com/jacob-lassen/stl-organizer/internal/domain/tags"
+)
+
+var errNotJSON = errors.New("The request is not valid JSON")
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(value)
+}
+
+// writeError answers with a readable message and the status that fits the error.
+func writeError(w http.ResponseWriter, err error) {
+	status := http.StatusInternalServerError
+	switch {
+	case errors.Is(err, errNotJSON), errors.Is(err, tags.ErrNoName), errors.Is(err, tags.ErrUnknownGroup):
+		status = http.StatusBadRequest
+	case errors.Is(err, tags.ErrTagExists):
+		status = http.StatusConflict
+	}
+	writeJSON(w, status, map[string]string{"error": err.Error()})
+}
