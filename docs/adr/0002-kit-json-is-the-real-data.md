@@ -1,6 +1,6 @@
 # kit.json is the real data
 
-Each kit's name, producer, collection and tags live in a `kit.json` in its folder, and the tag list lives in `_data/tags.json`. SQLite is only a search index, rebuilt from those files at every startup, so tags follow a kit's folder when it is moved and losing the database loses nothing. Anything that must survive a restart therefore has to be in a file, not only in SQLite. Rebuilding every time is the simple starting point; optimize it only if startup turns out to be too slow.
+Each kit's name, producer, collection, tags and the hashes of the zips it came from live in a `kit.json` in its folder, and the tag list lives in `_data/tags.json`. SQLite is only a search index, rebuilt from those files at every startup, so tags follow a kit's folder when it is moved and losing the database loses nothing. Anything that must survive a restart therefore has to be in a file, not only in SQLite. Rebuilding every time is the simple starting point; optimize it only if startup turns out to be too slow.
 
 ## Considered Options
 
