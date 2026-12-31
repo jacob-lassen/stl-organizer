@@ -13,8 +13,9 @@ import (
 // files are the files in a zip or folder: path to contents.
 type files map[string]string
 
-// addZip puts a zip in _inbox.
-func addZip(t *testing.T, drive, name string, contents files) {
+// addZip puts a zip in _inbox. A zip can have the same path twice; give it
+// several files to make one.
+func addZip(t *testing.T, drive, name string, contents ...files) {
 	t.Helper()
 
 	file, err := os.Create(filepath.Join(drive, "_inbox", name))
@@ -23,13 +24,15 @@ func addZip(t *testing.T, drive, name string, contents files) {
 	}
 	defer file.Close()
 	archive := zip.NewWriter(file)
-	for path, content := range contents {
-		entry, err := archive.Create(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := entry.Write([]byte(content)); err != nil {
-			t.Fatal(err)
+	for _, part := range contents {
+		for path, content := range part {
+			entry, err := archive.Create(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := entry.Write([]byte(content)); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	if err := archive.Close(); err != nil {
@@ -170,6 +173,29 @@ func TestPictureIsTheFirstByFilePath(t *testing.T) {
 		}
 		if body != "front" {
 			t.Errorf("%s: picture is %q, want \"front\"", path, body)
+		}
+	}
+}
+
+func TestZipWithUnusualPathsHasItsPicture(t *testing.T) {
+	drive := t.TempDir()
+	url := startApp(t, drive)
+	addZip(t, drive, "a.zip", files{"D\x91mon/body.stl": "solid", "front.jpg": "front"}) // \x91 is not UTF-8
+	addZip(t, drive, "b.zip", files{"D\x91mon.jpg": "front"})
+	addZip(t, drive, "c.zip", files{"body.stl": "solid"}, files{"body.stl": "solid", "front.jpg": "front"})
+	addZip(t, drive, "d.zip", files{`__MACOSX\a.jpg`: "not a picture", `r\front.jpg`: "front"})
+
+	wantInbox(t, url, `[
+		{"id": 0, "name": "a", "file": "a.zip", "status": "ready", "thumbnail": "/api/inbox/0/picture"},
+		{"id": 1, "name": "b", "file": "b.zip", "status": "ready", "thumbnail": "/api/inbox/1/picture"},
+		{"id": 2, "name": "c", "file": "c.zip", "status": "ready", "thumbnail": "/api/inbox/2/picture"},
+		{"id": 3, "name": "d", "file": "d.zip", "status": "ready", "thumbnail": "/api/inbox/3/picture"}
+	]`)
+	for _, id := range []string{"0", "1", "2", "3"} {
+		status, body := call(t, "GET", url+"/api/inbox/"+id+"/picture", "")
+
+		if status != 200 || body != "front" {
+			t.Errorf("%s: got %d %q, want 200 \"front\"", id, status, body)
 		}
 	}
 }

@@ -26,40 +26,26 @@ func ZipsAndFolders(folder string) ([]string, error) {
 	return names, nil
 }
 
-// contents is what is inside a zip or folder. Both are read the same way, and
-// a zip is not unpacked.
-type contents interface {
-	fs.FS
-	io.Closer
-}
-
-// folder is contents with nothing to close.
-type folder struct{ fs.FS }
-
-func (folder) Close() error { return nil }
-
-func openContents(path string) (contents, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return nil, err
-	}
-	if info.IsDir() {
-		return folder{os.DirFS(path)}, nil
-	}
-	return zip.OpenReader(path)
-}
-
 // ListFiles returns the path of every file inside a zip or folder, such as
-// renders/front.jpg, sorted by path.
+// renders/front.jpg, sorted by path. A zip is not unpacked.
 func ListFiles(zipOrFolder string) ([]string, error) {
-	inside, err := openContents(zipOrFolder)
+	info, err := os.Stat(zipOrFolder)
 	if err != nil {
 		return nil, err
 	}
-	defer inside.Close()
-
 	var files []string
-	err = fs.WalkDir(inside, ".", func(path string, entry fs.DirEntry, err error) error {
+	if info.IsDir() {
+		files, err = listFolder(zipOrFolder)
+	} else {
+		files, err = listZip(zipOrFolder)
+	}
+	slices.Sort(files)
+	return files, err
+}
+
+func listFolder(folder string) ([]string, error) {
+	var files []string
+	err := fs.WalkDir(os.DirFS(folder), ".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -68,17 +54,62 @@ func ListFiles(zipOrFolder string) ([]string, error) {
 		}
 		return nil
 	})
-	slices.Sort(files)
 	return files, err
 }
 
-// ReadFile returns one file from inside a zip or folder.
-func ReadFile(zipOrFolder, file string) ([]byte, error) {
-	inside, err := openContents(zipOrFolder)
+func listZip(path string) ([]string, error) {
+	archive, err := zip.OpenReader(path)
 	if err != nil {
 		return nil, err
 	}
-	defer inside.Close()
+	defer archive.Close()
 
-	return fs.ReadFile(inside, file)
+	var files []string
+	for _, entry := range archive.File {
+		if file := pathInZip(entry); !strings.HasSuffix(file, "/") { // folders end with /
+			files = append(files, file)
+		}
+	}
+	return files, nil
+}
+
+// pathInZip returns the path of a file in a zip. Some Windows programs write \
+// in it instead of /.
+func pathInZip(entry *zip.File) string {
+	return strings.ReplaceAll(entry.Name, `\`, "/")
+}
+
+// ReadFile returns one file from inside a zip or folder. file is a path from
+// ListFiles.
+func ReadFile(zipOrFolder, file string) ([]byte, error) {
+	info, err := os.Stat(zipOrFolder)
+	if err != nil {
+		return nil, err
+	}
+	if info.IsDir() {
+		return os.ReadFile(filepath.Join(zipOrFolder, file))
+	}
+	return readFromZip(zipOrFolder, file)
+}
+
+// readFromZip goes through the zip's own list instead of using archive.Open,
+// which refuses names that are not UTF-8 and names that are there twice.
+func readFromZip(path, file string) ([]byte, error) {
+	archive, err := zip.OpenReader(path)
+	if err != nil {
+		return nil, err
+	}
+	defer archive.Close()
+
+	for _, entry := range archive.File {
+		if pathInZip(entry) == file {
+			reader, err := entry.Open()
+			if err != nil {
+				return nil, err
+			}
+			defer reader.Close()
+			return io.ReadAll(reader)
+		}
+	}
+	return nil, fs.ErrNotExist
 }
