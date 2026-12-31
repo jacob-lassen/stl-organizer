@@ -4,12 +4,11 @@
 
   let tags = $state({ type: [], setting: [], loose: [] })
   let name = $state('')
-  let group = $state('loose')
 
   const sections = $derived([
     { title: 'Type', tags: tags.type },
     { title: 'Setting', tags: tags.setting },
-    { title: 'Loose', tags: tags.loose.toSorted((a, b) => a.name.localeCompare(b.name)) },
+    { title: 'Loose', removable: true, tags: tags.loose.toSorted((a, b) => a.name.localeCompare(b.name)) },
   ])
 
   onMount(load)
@@ -20,7 +19,7 @@
 
   async function add(event) {
     event.preventDefault()
-    await api('POST', 'tags', { name, group })
+    await api('POST', 'tags', { name })
     name = ''
     await load()
   }
@@ -34,12 +33,7 @@
 <h1>Tags</h1>
 
 <form onsubmit={add}>
-  <input bind:value={name} aria-label="New tag" placeholder="New tag">
-  <select bind:value={group} aria-label="Where the tag goes">
-    <option value="loose">Loose</option>
-    <option value="type">Type</option>
-    <option value="setting">Setting</option>
-  </select>
+  <input bind:value={name} aria-label="New loose tag" placeholder="New loose tag">
   <button class="add">Add</button>
 </form>
 
@@ -48,14 +42,18 @@
     <h2>{section.title}</h2>
     <div class="tags">
       {#each section.tags as tag (tag.name)}
-        <button
-          class="tag"
-          title="Not used. Click to remove"
-          aria-label="Remove {tag.name}"
-          onclick={() => remove(tag.name)}
-        >
-          {tag.name} <span>{tag.kits}</span> ×
-        </button>
+        {#if section.removable}
+          <button
+            class="tag"
+            title="Not used. Click to remove"
+            aria-label="Remove {tag.name}"
+            onclick={() => remove(tag.name)}
+          >
+            {tag.name} <span>{tag.kits}</span> ×
+          </button>
+        {:else}
+          <div class="tag">{tag.name} <span>{tag.kits}</span></div>
+        {/if}
       {/each}
     </div>
   </section>
@@ -71,10 +69,6 @@
   input {
     flex: 1;
     min-width: 0;
-  }
-
-  select {
-    width: 130px;
   }
 
   .add {
@@ -100,13 +94,17 @@
   .tag {
     max-width: 100%;
     padding: 3px 9px;
-    border: 1px dashed var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--corner);
     background: none;
     overflow-wrap: anywhere;
   }
 
-  .tag:hover {
+  button.tag {
+    border-style: dashed;
+  }
+
+  button.tag:hover {
     background: var(--hover);
   }
 

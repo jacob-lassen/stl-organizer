@@ -20,9 +20,9 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 func writeError(w http.ResponseWriter, err error) {
 	status := http.StatusInternalServerError
 	switch {
-	case errors.Is(err, errNotJSON), errors.Is(err, tags.ErrNoName), errors.Is(err, tags.ErrUnknownGroup):
+	case errors.Is(err, errNotJSON), errors.Is(err, tags.ErrNoName):
 		status = http.StatusBadRequest
-	case errors.Is(err, tags.ErrTagExists):
+	case errors.Is(err, tags.ErrTagExists), errors.Is(err, tags.ErrPredefinedTag):
 		status = http.StatusConflict
 	}
 	writeJSON(w, status, map[string]string{"error": err.Error()})

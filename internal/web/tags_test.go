@@ -48,7 +48,7 @@ func TestAddedTagIsSavedInLowercaseWithoutSpaces(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
 
-	status, body := call(t, "POST", url+"/api/tags", `{"name": " Orc ", "group": "loose"}`)
+	status, body := call(t, "POST", url+"/api/tags", `{"name": " Orc "}`)
 
 	if status != 201 {
 		t.Errorf("status is %d, want 201: %s", status, body)
@@ -64,7 +64,7 @@ func TestTagsFileIsReadableByHand(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
 
-	call(t, "POST", url+"/api/tags", `{"name": "d&d", "group": "loose"}`)
+	call(t, "POST", url+"/api/tags", `{"name": "d&d"}`)
 
 	file, err := os.ReadFile(filepath.Join(drive, "_data", "tags.json"))
 	if err != nil {
@@ -78,12 +78,12 @@ func TestTagsFileIsReadableByHand(t *testing.T) {
 func TestAddingATagThatExistsIsRefused(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
-	call(t, "POST", url+"/api/tags", `{"name": "orc", "group": "loose"}`)
+	call(t, "POST", url+"/api/tags", `{"name": "orc"}`)
 
 	for _, test := range []struct{ tag, message string }{
-		{`{"name": "Orc", "group": "loose"}`, `{"error": "\"orc\" already exists under loose"}`},
-		{`{"name": "terrain", "group": "loose"}`, `{"error": "\"terrain\" already exists under type"}`},
-		{`{"name": "fantasy", "group": "type"}`, `{"error": "\"fantasy\" already exists under setting"}`},
+		{`{"name": "Orc"}`, `{"error": "\"orc\" already exists under loose"}`},
+		{`{"name": "terrain"}`, `{"error": "\"terrain\" already exists under type"}`},
+		{`{"name": "fantasy"}`, `{"error": "\"fantasy\" already exists under setting"}`},
 	} {
 		status, body := call(t, "POST", url+"/api/tags", test.tag)
 
@@ -103,8 +103,7 @@ func TestAddingATagThatIsMissingSomethingIsRefused(t *testing.T) {
 	url := startApp(t, t.TempDir())
 
 	for _, test := range []struct{ tag, message string }{
-		{`{"name": "  ", "group": "loose"}`, `{"error": "A tag needs a name"}`},
-		{`{"name": "orc", "group": "race"}`, `{"error": "A tag goes under type, setting or loose"}`},
+		{`{"name": "  "}`, `{"error": "A tag needs a name"}`},
 		{`orc`, `{"error": "The request is not valid JSON"}`},
 	} {
 		status, body := call(t, "POST", url+"/api/tags", test.tag)
@@ -116,31 +115,51 @@ func TestAddingATagThatIsMissingSomethingIsRefused(t *testing.T) {
 	}
 }
 
+func TestRemovingATypeOrSettingTagIsRefused(t *testing.T) {
+	drive := t.TempDir()
+	url := startApp(t, drive)
+
+	for _, test := range []struct{ name, message string }{
+		{"terrain", `{"error": "\"terrain\" is a type tag and can't be removed"}`},
+		{"fantasy", `{"error": "\"fantasy\" is a setting tag and can't be removed"}`},
+	} {
+		status, body := call(t, "DELETE", url+"/api/tags/"+test.name, "")
+
+		if status != 409 {
+			t.Errorf("%s: status is %d, want 409", test.name, status)
+			continue
+		}
+		wantJSON(t, body, test.message)
+	}
+	wantTagsFile(t, drive, `{
+		"type": ["miniature", "terrain", "scenery", "bits", "base", "bust", "accessory"],
+		"setting": ["fantasy", "sci-fi", "historic", "modern"],
+		"loose": []
+	}`)
+}
+
 func TestAddedAndRemovedTagsAreStillRightAfterARestart(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
-	call(t, "POST", url+"/api/tags", `{"name": "sea monster", "group": "loose"}`)
-	call(t, "POST", url+"/api/tags", `{"name": "orc", "group": "loose"}`)
-	call(t, "POST", url+"/api/tags", `{"name": "horror", "group": "setting"}`)
+	call(t, "POST", url+"/api/tags", `{"name": "sea monster"}`)
+	call(t, "POST", url+"/api/tags", `{"name": "orc"}`)
 
-	for _, name := range []string{"bust", "sea%20monster"} {
-		status, body := call(t, "DELETE", url+"/api/tags/"+name, "")
+	status, body := call(t, "DELETE", url+"/api/tags/sea%20monster", "")
 
-		if status != 204 {
-			t.Errorf("%s: status is %d, want 204: %s", name, status, body)
-		}
+	if status != 204 {
+		t.Errorf("status is %d, want 204: %s", status, body)
 	}
 
 	url = startApp(t, drive)
-	_, body := call(t, "GET", url+"/api/tags", "")
+	_, body = call(t, "GET", url+"/api/tags", "")
 	wantJSON(t, body, `{
 		"type": [
 			{"name": "miniature", "kits": 0}, {"name": "terrain", "kits": 0}, {"name": "scenery", "kits": 0},
-			{"name": "bits", "kits": 0}, {"name": "base", "kits": 0}, {"name": "accessory", "kits": 0}
+			{"name": "bits", "kits": 0}, {"name": "base", "kits": 0}, {"name": "bust", "kits": 0}, {"name": "accessory", "kits": 0}
 		],
 		"setting": [
 			{"name": "fantasy", "kits": 0}, {"name": "sci-fi", "kits": 0}, {"name": "historic", "kits": 0},
-			{"name": "modern", "kits": 0}, {"name": "horror", "kits": 0}
+			{"name": "modern", "kits": 0}
 		],
 		"loose": [{"name": "orc", "kits": 0}]
 	}`)

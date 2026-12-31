@@ -10,12 +10,13 @@ import (
 )
 
 var (
-	ErrTagExists    = errors.New("already exists")
-	ErrNoName       = errors.New("A tag needs a name")
-	ErrUnknownGroup = errors.New("A tag goes under type, setting or loose")
+	ErrTagExists     = errors.New("already exists")
+	ErrNoName        = errors.New("A tag needs a name")
+	ErrPredefinedTag = errors.New("can't be removed")
 )
 
-// List has every tag, in the place it belongs. It is saved as tags.json.
+// List has every tag, in the place it belongs. It is saved as tags.json. The
+// app only changes the loose tags; type and setting tags are predefined.
 type List struct {
 	Type    []string `json:"type"`
 	Setting []string `json:"setting"`
@@ -49,9 +50,8 @@ func (s *Service) List() (List, error) {
 	return s.repository.load()
 }
 
-// Add puts a new tag in one of the two groups, "type" or "setting", or makes it
-// loose when group is "loose".
-func (s *Service) Add(name, group string) error {
+// Add puts a new loose tag in the list.
+func (s *Service) Add(name string) error {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "" {
 		return ErrNoName
@@ -64,20 +64,14 @@ func (s *Service) Add(name, group string) error {
 	if err != nil {
 		return err
 	}
-	for existing, names := range list.groups() {
-		if slices.Contains(*names, name) {
-			return fmt.Errorf("%q %w under %s", name, ErrTagExists, existing)
-		}
+	if place := list.placeOf(name); place != "" {
+		return fmt.Errorf("%q %w under %s", name, ErrTagExists, place)
 	}
-	names, ok := list.groups()[group]
-	if !ok {
-		return ErrUnknownGroup
-	}
-	*names = append(*names, name)
+	list.Loose = append(list.Loose, name)
 	return s.repository.save(list)
 }
 
-// Remove takes a tag out of the list.
+// Remove takes a loose tag out of the list.
 func (s *Service) Remove(name string) error {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -86,17 +80,23 @@ func (s *Service) Remove(name string) error {
 	if err != nil {
 		return err
 	}
-	for _, names := range list.groups() {
-		*names = slices.DeleteFunc(*names, func(existing string) bool { return existing == name })
+	if place := list.placeOf(name); place == "type" || place == "setting" {
+		return fmt.Errorf("%q is a %s tag and %w", name, place, ErrPredefinedTag)
 	}
+	list.Loose = slices.DeleteFunc(list.Loose, func(existing string) bool { return existing == name })
 	return s.repository.save(list)
 }
 
-// groups gives access to the tags in each group, and to the loose tags, by name.
-func (l *List) groups() map[string]*[]string {
-	return map[string]*[]string{
-		"type":    &l.Type,
-		"setting": &l.Setting,
-		"loose":   &l.Loose,
+// placeOf tells where a tag is: "type", "setting", "loose", or "" if it is not
+// in the list.
+func (l List) placeOf(name string) string {
+	switch {
+	case slices.Contains(l.Type, name):
+		return "type"
+	case slices.Contains(l.Setting, name):
+		return "setting"
+	case slices.Contains(l.Loose, name):
+		return "loose"
 	}
+	return ""
 }

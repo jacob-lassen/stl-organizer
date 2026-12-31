@@ -37,14 +37,13 @@ func (api tagsAPI) list(w http.ResponseWriter, r *http.Request) {
 
 func (api tagsAPI) add(w http.ResponseWriter, r *http.Request) {
 	var tag struct {
-		Name  string `json:"name"`
-		Group string `json:"group"`
+		Name string `json:"name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&tag); err != nil {
 		writeError(w, errNotJSON)
 		return
 	}
-	if err := api.tags.Add(tag.Name, tag.Group); err != nil {
+	if err := api.tags.Add(tag.Name); err != nil {
 		writeError(w, err)
 		return
 	}
