@@ -22,7 +22,15 @@
   })
 
   function openItem(item) {
-    forms[item.id] ??= { producer: '', collection: '', name: item.name, tags: [], looseTags: '', ingesting: false }
+    forms[item.id] ??= {
+      producer: '',
+      collection: '',
+      name: item.name,
+      tags: [],
+      looseTags: [],
+      typedTag: '',
+      ingesting: false,
+    }
     openId = item.id
   }
 
