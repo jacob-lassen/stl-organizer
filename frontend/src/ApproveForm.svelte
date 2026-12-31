@@ -6,15 +6,19 @@
 
   let producers = $state([])
   let tags = $state({ type: [], setting: [], loose: [] })
-  let newTag = $state('')
 
-  const producer = $derived(producers.find((p) => p.name.toLowerCase() === form.producer.trim().toLowerCase()))
+  const producer = $derived(producers.find((p) => p.name === form.producer.trim().toLowerCase()))
   const ready = $derived(form.producer.trim() && form.name.trim())
   const groups = $derived([
     { title: 'Type', names: tags.type.map((tag) => tag.name) },
     { title: 'Setting', names: tags.setting.map((tag) => tag.name) },
   ])
-  const chosenLoose = $derived(form.tags.filter((tag) => !groups.some((group) => group.names.includes(tag))))
+  // The loose tags are one text, such as "forest, reeds". What is offered while
+  // typing replaces the whole text, so it starts with the tags before the last comma.
+  const beforeLastTag = $derived(form.looseTags.match(/^(.*,\s*)?/)[0])
+  const offeredTags = $derived(
+    tags.loose.map((tag) => tag.name).filter((name) => !splitTags(beforeLastTag).includes(name)),
+  )
 
   onMount(async () => {
     producers = await api('GET', 'producers')
@@ -25,21 +29,19 @@
     form.tags = form.tags.includes(tag) ? form.tags.filter((other) => other !== tag) : [...form.tags, tag]
   }
 
-  function addTag() {
-    const tag = newTag.trim().toLowerCase()
-    if (tag && !form.tags.includes(tag)) form.tags.push(tag)
-    newTag = ''
+  function splitTags(text) {
+    return text.split(',').map((tag) => tag.trim().toLowerCase())
   }
 
   async function approve() {
-    addTag() // what is still in the field counts too
     // Another item can be open when the ingest is done, and then id and form
     // are that item's.
     const approvedId = id
     const approvedForm = form
     approvedForm.ingesting = true
     try {
-      const { producer, collection, name, tags } = approvedForm
+      const { producer, collection, name } = approvedForm
+      const tags = [...approvedForm.tags, ...splitTags(approvedForm.looseTags)]
       await api('POST', `inbox/${approvedId}/approve`, { producer, collection, name, tags })
       await approved(approvedId)
     } finally {
@@ -85,24 +87,12 @@
         {/each}
       </div>
     {/each}
-    <h3>Loose</h3>
-    <div class="tags">
-      {#each chosenLoose as tag (tag)}
-        <button class="tag selected" title="Remove" aria-label="Remove {tag}" onclick={() => toggle(tag)}>
-          {tag} ×
-        </button>
-      {/each}
-      <input
-        bind:value={newTag}
-        onkeydown={(event) => event.key === 'Enter' && addTag()}
-        list="loose"
-        autocomplete="off"
-        aria-label="Add a loose tag"
-        placeholder="Add tag, press Enter"
-      >
-    </div>
+    <label class="loose">
+      <span>Loose <span class="quiet">(separate tags with commas)</span></span>
+      <input bind:value={form.looseTags} list="loose" autocomplete="off" placeholder="forest, reeds">
+    </label>
     <datalist id="loose">
-      {#each tags.loose as { name } (name)}<option value={name}></option>{/each}
+      {#each offeredTags as name (name)}<option value={beforeLastTag + name}></option>{/each}
     </datalist>
   {:else}
     <p class="quiet">Fill in producer and name to go on to tags.</p>
@@ -151,8 +141,8 @@
     gap: 6px;
   }
 
-  .tags input {
-    width: 190px;
+  .loose {
+    margin-top: 16px;
   }
 
   .tag {
