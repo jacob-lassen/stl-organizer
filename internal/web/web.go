@@ -25,10 +25,10 @@ func New(drive string, page fs.FS) (http.Handler, error) {
 	}
 
 	mux := http.NewServeMux()
-	tagsAPI := tagsAPI{tagService}
-	mux.HandleFunc("GET /api/tags", tagsAPI.list)
-	mux.HandleFunc("POST /api/tags", tagsAPI.add)
-	mux.HandleFunc("DELETE /api/tags/{name}", tagsAPI.remove)
+	tagEndpoints := tagsAPI{tagService}
+	mux.HandleFunc("GET /api/tags", tagEndpoints.list)
+	mux.HandleFunc("POST /api/tags", tagEndpoints.add)
+	mux.HandleFunc("DELETE /api/tags/{name}", tagEndpoints.remove)
 	mux.Handle("GET /", http.FileServerFS(page))
 	return mux, nil
 }

@@ -3,6 +3,7 @@ package web_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -57,6 +58,21 @@ func TestAddedTagIsSavedInLowercaseWithoutSpaces(t *testing.T) {
 		"setting": ["fantasy", "sci-fi", "historic", "modern"],
 		"loose": ["orc"]
 	}`)
+}
+
+func TestTagsFileIsReadableByHand(t *testing.T) {
+	drive := t.TempDir()
+	url := startApp(t, drive)
+
+	call(t, "POST", url+"/api/tags", `{"name": "d&d", "group": "loose"}`)
+
+	file, err := os.ReadFile(filepath.Join(drive, "_data", "tags.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(file), `"d&d"`) {
+		t.Errorf("tags.json does not have \"d&d\" as it was typed: %s", file)
+	}
 }
 
 func TestAddingATagThatExistsIsRefused(t *testing.T) {

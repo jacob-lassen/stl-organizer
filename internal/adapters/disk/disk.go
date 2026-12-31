@@ -2,6 +2,7 @@
 package disk
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 )
@@ -17,9 +18,12 @@ func ReadJSON(path string, value any) error {
 
 // WriteJSON saves value as a JSON file, replacing the file if it exists.
 func WriteJSON(path string, value any) error {
-	contents, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
+	var contents bytes.Buffer
+	encoder := json.NewEncoder(&contents)
+	encoder.SetIndent("", "  ")
+	encoder.SetEscapeHTML(false) // keeps & readable for those who edit the file by hand
+	if err := encoder.Encode(value); err != nil {
 		return err
 	}
-	return os.WriteFile(path, contents, 0o644)
+	return os.WriteFile(path, contents.Bytes(), 0o644)
 }

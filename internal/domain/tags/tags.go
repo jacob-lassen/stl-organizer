@@ -49,7 +49,8 @@ func (s *Service) List() (List, error) {
 	return s.repository.load()
 }
 
-// Add puts a new tag in a group, which is "type", "setting" or "loose".
+// Add puts a new tag in one of the two groups, "type" or "setting", or makes it
+// loose when group is "loose".
 func (s *Service) Add(name, group string) error {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "" {
@@ -91,7 +92,7 @@ func (s *Service) Remove(name string) error {
 	return s.repository.save(list)
 }
 
-// groups gives access to the tags in each group by the group's name.
+// groups gives access to the tags in each group, and to the loose tags, by name.
 func (l *List) groups() map[string]*[]string {
 	return map[string]*[]string{
 		"type":    &l.Type,
