@@ -25,14 +25,14 @@
     form.tags = form.tags.includes(tag) ? form.tags.filter((other) => other !== tag) : [...form.tags, tag]
   }
 
-  function addTag(event) {
-    if (event.key !== 'Enter') return
+  function addTag() {
     const tag = newTag.trim().toLowerCase()
     if (tag && !form.tags.includes(tag)) form.tags.push(tag)
     newTag = ''
   }
 
   async function approve() {
+    addTag() // what is still in the field counts too
     // Another item can be open when the ingest is done, and then id and form
     // are that item's.
     const approvedId = id
@@ -94,7 +94,7 @@
       {/each}
       <input
         bind:value={newTag}
-        onkeydown={addTag}
+        onkeydown={(event) => event.key === 'Enter' && addTag()}
         list="loose"
         autocomplete="off"
         aria-label="Add a loose tag"
