@@ -1,0 +1,247 @@
+package web_test
+
+import (
+	"archive/zip"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+// files are the files in a zip or folder: path to contents.
+type files map[string]string
+
+// addZip puts a zip in _inbox.
+func addZip(t *testing.T, drive, name string, contents files) {
+	t.Helper()
+
+	file, err := os.Create(filepath.Join(drive, "_inbox", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	archive := zip.NewWriter(file)
+	for path, content := range contents {
+		entry, err := archive.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := entry.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// addFolder puts a folder in _inbox.
+func addFolder(t *testing.T, drive, name string, contents files) {
+	t.Helper()
+
+	for path, content := range contents {
+		addFile(t, filepath.Join(drive, "_inbox", name, path), content)
+	}
+}
+
+func addFile(t *testing.T, path, content string) {
+	t.Helper()
+
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func wantInbox(t *testing.T, url, want string) {
+	t.Helper()
+
+	status, body := call(t, "GET", url+"/api/inbox", "")
+	if status != 200 {
+		t.Errorf("status is %d, want 200", status)
+	}
+	wantJSON(t, body, want)
+}
+
+func TestEmptyInboxHasNoItems(t *testing.T) {
+	url := startApp(t, t.TempDir())
+
+	wantInbox(t, url, `[]`)
+}
+
+func TestEachZipAndFolderIsOneItem(t *testing.T) {
+	drive := t.TempDir()
+	url := startApp(t, drive)
+	addZip(t, drive, "Ardanna.zip", files{"body.stl": "solid"})
+	addFolder(t, drive, "Bugs", files{"Beetle/body.stl": "solid", "Moth/body.stl": "solid"})
+	addZip(t, drive, "Crypt.ZIP", files{"wall.stl": "solid"})
+	addFile(t, filepath.Join(drive, "_inbox", "Dragon.rar"), "not shown")
+	addFile(t, filepath.Join(drive, "_inbox", "readme.txt"), "not shown")
+
+	wantInbox(t, url, `[
+		{"id": 0, "name": "Ardanna", "file": "Ardanna.zip", "status": "ready"},
+		{"id": 1, "name": "Bugs", "file": "Bugs", "status": "ready"},
+		{"id": 2, "name": "Crypt", "file": "Crypt.ZIP", "status": "ready"}
+	]`)
+}
+
+func TestSuggestedNames(t *testing.T) {
+	for _, test := range []struct{ file, name string }{
+		{"1065_Princess.zip", "Princess"},
+		{"STL_Ardanna_Unsupported.zip", "Ardanna"},
+		{"5738 - Mastiff War Dog (Medium).zip", "Mastiff War Dog (Medium)"},
+		{"Supported.zip", "Supported"},
+		{"stl_lys.zip", "stl lys"},
+		{"Bug Lord - pre-supported LYS.zip", "Bug Lord"},
+		{"Orc STL Warrior.zip", "Orc Warrior"},
+		{"Unsupportedly Hostler.zip", "Unsupportedly Hostler"},
+		{"28mm Goblin.zip", "28mm Goblin"},
+	} {
+		drive := t.TempDir()
+		url := startApp(t, drive)
+		addZip(t, drive, test.file, files{"body.stl": "solid"})
+
+		wantInbox(t, url, `[{"id": 0, "name": "`+test.name+`", "file": "`+test.file+`", "status": "ready"}]`)
+	}
+}
+
+func TestFolderNameIsCleanedToo(t *testing.T) {
+	drive := t.TempDir()
+	url := startApp(t, drive)
+	addFolder(t, drive, "12_Dragon_v1.5", files{"body.stl": "solid"})
+
+	wantInbox(t, url, `[{"id": 0, "name": "Dragon v1.5", "file": "12_Dragon_v1.5", "status": "ready"}]`)
+}
+
+func TestItemsKeepTheirIDsWhenTheInboxChanges(t *testing.T) {
+	drive := t.TempDir()
+	url := startApp(t, drive)
+	addZip(t, drive, "Bugs.zip", files{"body.stl": "solid"})
+	addZip(t, drive, "Crypt.zip", files{"wall.stl": "solid"})
+	wantInbox(t, url, `[
+		{"id": 0, "name": "Bugs", "file": "Bugs.zip", "status": "ready"},
+		{"id": 1, "name": "Crypt", "file": "Crypt.zip", "status": "ready"}
+	]`)
+
+	addZip(t, drive, "Ardanna.zip", files{"body.stl": "solid"})
+	removeFromInbox(t, drive, "Bugs.zip")
+
+	wantInbox(t, url, `[
+		{"id": 2, "name": "Ardanna", "file": "Ardanna.zip", "status": "ready"},
+		{"id": 1, "name": "Crypt", "file": "Crypt.zip", "status": "ready"}
+	]`)
+}
+
+func removeFromInbox(t *testing.T, drive, name string) {
+	t.Helper()
+
+	if err := os.Remove(filepath.Join(drive, "_inbox", name)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPictureIsTheFirstByFilePath(t *testing.T) {
+	contents := files{
+		"__MACOSX/a.jpg":     "not a picture",
+		"body.stl":           "solid",
+		"renders/a.txt":      "not a picture",
+		"renders/front.WEBP": "front",
+		"renders/side.png":   "side",
+		"zoom.jpg":           "zoom",
+	}
+	drive := t.TempDir()
+	url := startApp(t, drive)
+	addZip(t, drive, "Ardanna.zip", contents)
+	addFolder(t, drive, "Bugs", contents)
+
+	wantInbox(t, url, `[
+		{"id": 0, "name": "Ardanna", "file": "Ardanna.zip", "status": "ready", "thumbnail": "/api/inbox/0/picture"},
+		{"id": 1, "name": "Bugs", "file": "Bugs", "status": "ready", "thumbnail": "/api/inbox/1/picture"}
+	]`)
+	for _, path := range []string{"/api/inbox/0/picture", "/api/inbox/1/picture"} {
+		status, body := call(t, "GET", url+path, "")
+
+		if status != 200 {
+			t.Errorf("%s: status is %d, want 200", path, status)
+		}
+		if body != "front" {
+			t.Errorf("%s: picture is %q, want \"front\"", path, body)
+		}
+	}
+}
+
+func TestZipThatIsStillBeingCopiedGetsItsPictureLater(t *testing.T) {
+	drive := t.TempDir()
+	url := startApp(t, drive)
+	addZip(t, drive, "Bugs.zip", files{"front.jpg": "front"})
+	path := filepath.Join(drive, "_inbox", "Bugs.zip")
+	whole, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	addFile(t, path, string(whole[:len(whole)/2]))
+	wantInbox(t, url, `[{"id": 0, "name": "Bugs", "file": "Bugs.zip", "status": "ready"}]`)
+
+	addFile(t, path, string(whole))
+	wantInbox(t, url, `[
+		{"id": 0, "name": "Bugs", "file": "Bugs.zip", "status": "ready", "thumbnail": "/api/inbox/0/picture"}
+	]`)
+}
+
+func TestPictureOfAnItemThatIsGoneIsNotFound(t *testing.T) {
+	drive := t.TempDir()
+	url := startApp(t, drive)
+	addZip(t, drive, "Bugs.zip", files{"front.jpg": "front"})
+	call(t, "GET", url+"/api/inbox", "")
+	removeFromInbox(t, drive, "Bugs.zip")
+
+	for _, id := range []string{"0", "7", "x"} {
+		status, body := call(t, "GET", url+"/api/inbox/"+id+"/picture", "")
+
+		if status != 404 {
+			t.Errorf("%s: status is %d, want 404", id, status)
+		}
+		wantJSON(t, body, `{"error": "This Inbox item or its picture is gone"}`)
+	}
+}
+
+func TestLookingAtTheInboxChangesNothingOnTheDrive(t *testing.T) {
+	drive := t.TempDir()
+	url := startApp(t, drive)
+	addZip(t, drive, "Ardanna.zip", files{"front.jpg": "front"})
+	addFolder(t, drive, "Bugs", files{"renders/front.jpg": "front"})
+	addFile(t, filepath.Join(drive, "library", "Loot Studios", "Vampire", "body.stl"), "solid")
+	before := readFiles(t, drive)
+
+	call(t, "GET", url+"/api/inbox", "")
+	call(t, "GET", url+"/api/inbox/0/picture", "")
+	call(t, "GET", url+"/api/inbox/1/picture", "")
+
+	if after := readFiles(t, drive); !maps.Equal(after, before) {
+		t.Errorf("files are %q, want %q", slices.Sorted(maps.Keys(after)), slices.Sorted(maps.Keys(before)))
+	}
+}
+
+// readFiles reads every file on the drive.
+func readFiles(t *testing.T, drive string) files {
+	t.Helper()
+
+	result := files{}
+	err := filepath.WalkDir(drive, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		content, err := os.ReadFile(path)
+		result[path] = string(content)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
+}
