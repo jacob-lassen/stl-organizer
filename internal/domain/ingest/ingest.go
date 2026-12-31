@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/jacob-lassen/stl-organizer/internal/adapters/disk"
+	"github.com/jacob-lassen/stl-organizer/internal/domain/kits"
 )
 
 var ErrGone = errors.New("This Inbox item or its picture is gone")
@@ -20,21 +21,30 @@ type Item struct {
 	HasPicture bool
 }
 
-// Service looks at what is in the Inbox.
+// Service looks at what is in the Inbox, and moves it to the library.
 type Service struct {
-	inbox string
+	inbox    string
+	ingested string
+	kits     *kits.Service
 
 	mutex sync.Mutex // requests run at the same time, but seen is used by one at a time
 	seen  []string   // every file seen since the app started; an item's id is its place here
+
+	approving sync.Mutex   // one ingest runs at a time
+	reading   sync.RWMutex // an item can't be moved while it is read, because Windows refuses that
 }
 
-// New uses inbox as the folder where files are dropped.
-func New(inbox string) *Service {
-	return &Service{inbox: inbox}
+// New uses inbox as the folder where files are dropped, and ingested as the
+// folder where they go once their kit is in the library.
+func New(inbox, ingested string, kits *kits.Service) *Service {
+	return &Service{inbox: inbox, ingested: ingested, kits: kits}
 }
 
 // Items returns what is in the Inbox now, sorted by file name.
 func (s *Service) Items() ([]Item, error) {
+	s.reading.RLock()
+	defer s.reading.RUnlock()
+
 	names, err := disk.ZipsAndFolders(s.inbox)
 	if err != nil {
 		return nil, err
@@ -53,6 +63,9 @@ func (s *Service) Items() ([]Item, error) {
 
 // Picture returns the contents of an item's picture file.
 func (s *Service) Picture(id int) ([]byte, error) {
+	s.reading.RLock()
+	defer s.reading.RUnlock()
+
 	file, err := s.fileOf(id)
 	if err != nil {
 		return nil, err

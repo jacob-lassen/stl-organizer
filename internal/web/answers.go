@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/jacob-lassen/stl-organizer/internal/domain/ingest"
+	"github.com/jacob-lassen/stl-organizer/internal/domain/kits"
 	"github.com/jacob-lassen/stl-organizer/internal/domain/tags"
 )
 
@@ -21,11 +22,13 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 func writeError(w http.ResponseWriter, err error) {
 	status := http.StatusInternalServerError
 	switch {
-	case errors.Is(err, errNotJSON), errors.Is(err, tags.ErrNoName):
+	case errors.Is(err, errNotJSON), errors.Is(err, tags.ErrNoName), errors.Is(err, kits.ErrMissing),
+		errors.Is(err, ingest.ErrOutsideKit):
 		status = http.StatusBadRequest
 	case errors.Is(err, ingest.ErrGone):
 		status = http.StatusNotFound
-	case errors.Is(err, tags.ErrTagExists), errors.Is(err, tags.ErrPredefinedTag):
+	case errors.Is(err, tags.ErrTagExists), errors.Is(err, tags.ErrPredefinedTag),
+		errors.Is(err, kits.ErrKitExists), errors.Is(err, kits.ErrFolderExists), errors.Is(err, kits.ErrInsideKit):
 		status = http.StatusConflict
 	}
 	writeJSON(w, status, map[string]string{"error": err.Error()})
