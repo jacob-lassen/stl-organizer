@@ -10,7 +10,7 @@ import (
 	"github.com/jacob-lassen/stl-organizer/internal/adapters/disk"
 )
 
-var ErrNoPicture = errors.New("This Inbox item or its picture is gone")
+var ErrGone = errors.New("This Inbox item or its picture is gone")
 
 // Item is one zip or folder waiting in the Inbox.
 type Item struct {
@@ -60,7 +60,7 @@ func (s *Service) Picture(id int) ([]byte, error) {
 	item := filepath.Join(s.inbox, file)
 	picture := firstPicture(item)
 	if picture == "" {
-		return nil, ErrNoPicture
+		return nil, ErrGone
 	}
 	return disk.ReadFile(item, picture)
 }
@@ -83,7 +83,7 @@ func (s *Service) fileOf(id int) (string, error) {
 	defer s.mutex.Unlock()
 
 	if id < 0 || id >= len(s.seen) {
-		return "", ErrNoPicture
+		return "", ErrGone
 	}
 	return s.seen[id], nil
 }

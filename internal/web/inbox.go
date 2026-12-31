@@ -46,7 +46,7 @@ func (api inboxAPI) list(w http.ResponseWriter, r *http.Request) {
 func (api inboxAPI) picture(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
-		writeError(w, ingest.ErrNoPicture)
+		writeError(w, ingest.ErrGone)
 		return
 	}
 	picture, err := api.ingest.Picture(id)

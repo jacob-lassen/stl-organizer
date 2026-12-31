@@ -23,7 +23,7 @@ func writeError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, errNotJSON), errors.Is(err, tags.ErrNoName):
 		status = http.StatusBadRequest
-	case errors.Is(err, ingest.ErrNoPicture):
+	case errors.Is(err, ingest.ErrGone):
 		status = http.StatusNotFound
 	case errors.Is(err, tags.ErrTagExists), errors.Is(err, tags.ErrPredefinedTag):
 		status = http.StatusConflict
