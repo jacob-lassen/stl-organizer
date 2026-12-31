@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/jacob-lassen/stl-organizer/internal/domain/kits"
 	"github.com/jacob-lassen/stl-organizer/internal/domain/tags"
 )
 
 type tagsAPI struct {
 	tags *tags.Service
+	kits *kits.Service
 }
 
 type tagList struct {
@@ -28,10 +30,15 @@ func (api tagsAPI) list(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	kitsPerTag, err := api.kits.KitsPerTag()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, tagList{
-		Type:    withKits(list.Type),
-		Setting: withKits(list.Setting),
-		Loose:   withKits(list.Loose),
+		Type:    withKits(list.Type, kitsPerTag),
+		Setting: withKits(list.Setting, kitsPerTag),
+		Loose:   withKits(list.Loose, kitsPerTag),
 	})
 }
 
@@ -51,18 +58,18 @@ func (api tagsAPI) add(w http.ResponseWriter, r *http.Request) {
 }
 
 func (api tagsAPI) remove(w http.ResponseWriter, r *http.Request) {
-	if err := api.tags.Remove(r.PathValue("name")); err != nil {
+	if err := api.kits.RemoveTag(r.PathValue("name")); err != nil {
 		writeError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// withKits adds the number of kits to each tag. It is 0 until the app has kits.
-func withKits(names []string) []tagWithKits {
+// withKits adds the number of kits to each tag.
+func withKits(names []string, kitsPerTag map[string]int) []tagWithKits {
 	result := []tagWithKits{}
 	for _, name := range names {
-		result = append(result, tagWithKits{Name: name})
+		result = append(result, tagWithKits{Name: name, Kits: kitsPerTag[name]})
 	}
 	return result
 }

@@ -3,8 +3,14 @@ package disk
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"io"
 	"os"
+	"path/filepath"
+	"strings"
 )
 
 // ReadJSON fills value with the contents of a JSON file.
@@ -18,12 +24,60 @@ func ReadJSON(path string, value any) error {
 
 // WriteJSON saves value as a JSON file, replacing the file if it exists.
 func WriteJSON(path string, value any) error {
+	contents, err := toJSON(value)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, contents, 0o644)
+}
+
+func toJSON(value any) ([]byte, error) {
 	var contents bytes.Buffer
 	encoder := json.NewEncoder(&contents)
 	encoder.SetIndent("", "  ")
 	encoder.SetEscapeHTML(false) // keeps & readable for those who edit the file by hand
-	if err := encoder.Encode(value); err != nil {
-		return err
+	err := encoder.Encode(value)
+	return contents.Bytes(), err
+}
+
+// Exists tells whether there is a file or folder at path.
+func Exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// IsFolder tells whether there is a folder at path.
+func IsFolder(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
+// Hash returns the SHA-256 hash of a file.
+func Hash(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
 	}
-	return os.WriteFile(path, contents.Bytes(), 0o644)
+	defer file.Close()
+
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+// MoveInto moves a file or folder into another folder. If its name is taken
+// there, it gets a number, such as Rock (2).zip.
+func MoveInto(folder, path string) error {
+	name, extension := filepath.Base(path), ""
+	if !IsFolder(path) {
+		extension = filepath.Ext(name)
+		name = strings.TrimSuffix(name, extension)
+	}
+	target := filepath.Join(folder, name+extension)
+	for n := 2; Exists(target); n++ {
+		target = filepath.Join(folder, fmt.Sprintf("%s (%d)%s", name, n, extension))
+	}
+	return os.Rename(path, target)
 }

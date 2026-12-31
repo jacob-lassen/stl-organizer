@@ -10,7 +10,7 @@ RUN npm run build
 
 FROM golang:1.26-alpine AS go
 WORKDIR /src
-COPY go.mod ./
+COPY go.mod go.sum ./
 COPY internal/ internal/
 
 # The tests don't use the built page, so this target skips the Node image.

@@ -52,7 +52,7 @@ func (s *Service) List() (List, error) {
 
 // Add puts a new loose tag in the list.
 func (s *Service) Add(name string) error {
-	name = strings.ToLower(strings.TrimSpace(name))
+	name = clean(name)
 	if name == "" {
 		return ErrNoName
 	}
@@ -71,6 +71,28 @@ func (s *Service) Add(name string) error {
 	return s.repository.save(list)
 }
 
+// AddMissing puts the names that are not in the list there as loose tags. The
+// names must have been through CleanAll.
+func (s *Service) AddMissing(names []string) error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	list, err := s.repository.load()
+	if err != nil {
+		return err
+	}
+	before := len(list.Loose)
+	for _, name := range names {
+		if list.placeOf(name) == "" {
+			list.Loose = append(list.Loose, name)
+		}
+	}
+	if len(list.Loose) == before {
+		return nil
+	}
+	return s.repository.save(list)
+}
+
 // Remove takes a loose tag out of the list.
 func (s *Service) Remove(name string) error {
 	s.mutex.Lock()
@@ -85,6 +107,23 @@ func (s *Service) Remove(name string) error {
 	}
 	list.Loose = slices.DeleteFunc(list.Loose, func(existing string) bool { return existing == name })
 	return s.repository.save(list)
+}
+
+// CleanAll returns names the way tags are saved, without empty ones and
+// duplicates.
+func CleanAll(names []string) []string {
+	result := []string{}
+	for _, name := range names {
+		name = clean(name)
+		if name != "" && !slices.Contains(result, name) {
+			result = append(result, name)
+		}
+	}
+	return result
+}
+
+func clean(name string) string {
+	return strings.ToLower(strings.TrimSpace(name))
 }
 
 // placeOf tells where a tag is: "type", "setting", "loose", or "" if it is not

@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/jacob-lassen/stl-organizer/internal/adapters/database"
 	"github.com/jacob-lassen/stl-organizer/internal/domain/ingest"
+	"github.com/jacob-lassen/stl-organizer/internal/domain/kits"
 	"github.com/jacob-lassen/stl-organizer/internal/domain/tags"
 )
 
@@ -25,14 +27,26 @@ func New(drive string, page fs.FS) (http.Handler, error) {
 		return nil, err
 	}
 
+	db, err := database.Create(filepath.Join(drive, "_data", "index.db"))
+	if err != nil {
+		return nil, err
+	}
+	kitService, err := kits.New(filepath.Join(drive, "library"), db, tagService)
+	if err != nil {
+		return nil, err
+	}
+	ingestService := ingest.New(filepath.Join(drive, "_inbox"), filepath.Join(drive, "_ingested"), kitService)
+
 	mux := http.NewServeMux()
-	tagEndpoints := tagsAPI{tagService}
+	tagEndpoints := tagsAPI{tagService, kitService}
 	mux.HandleFunc("GET /api/tags", tagEndpoints.list)
 	mux.HandleFunc("POST /api/tags", tagEndpoints.add)
 	mux.HandleFunc("DELETE /api/tags/{name}", tagEndpoints.remove)
-	inboxEndpoints := inboxAPI{ingest.New(filepath.Join(drive, "_inbox"))}
+	inboxEndpoints := inboxAPI{ingestService}
 	mux.HandleFunc("GET /api/inbox", inboxEndpoints.list)
 	mux.HandleFunc("GET /api/inbox/{id}/picture", inboxEndpoints.picture)
+	mux.HandleFunc("POST /api/inbox/{id}/approve", inboxEndpoints.approve)
+	mux.HandleFunc("GET /api/producers", kitsAPI{kitService}.producers)
 	mux.Handle("GET /", http.FileServerFS(page))
 	return mux, nil
 }

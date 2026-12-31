@@ -1,5 +1,13 @@
+<script module>
+  // What is filled in for each item, by the item's id. It is kept outside the
+  // page, so it is still there after a look at another page or item.
+  const forms = $state({})
+</script>
+
 <script>
-  let { items } = $props()
+  import ApproveForm from './ApproveForm.svelte'
+
+  let { items, reload } = $props()
 
   let openId = $state()
 
@@ -8,8 +16,22 @@
   // The first item is opened when the page is entered and when the open one is
   // gone. Otherwise the open item stays open, also when new ones appear above it.
   $effect(() => {
-    if (!open) openId = items[0]?.id
+    if (open) return
+    if (items.length > 0) openItem(items[0])
+    else openId = undefined
   })
+
+  function openItem(item) {
+    forms[item.id] ??= { producer: '', collection: '', name: item.name, tags: [], looseTags: '', ingesting: false }
+    openId = item.id
+  }
+
+  // The form is removed after the item is, because an item dropped later with
+  // the same file name gets the same id.
+  async function approved(id) {
+    await reload()
+    delete forms[id]
+  }
 </script>
 
 <section class="list">
@@ -21,7 +43,7 @@
     <button
       class={{ selected: item.id === openId }}
       aria-current={item.id === openId ? 'true' : undefined}
-      onclick={() => (openId = item.id)}
+      onclick={() => openItem(item)}
     >
       <span class="thumbnail">
         {#if item.thumbnail}<img src={item.thumbnail} alt="">{/if}
@@ -38,13 +60,17 @@
 
 {#if open}
   <section class="open">
-    {#if open.thumbnail}
-      <img src={open.thumbnail} alt={open.name}>
-    {:else}
-      <div class="no-picture">No picture</div>
-    {/if}
-    <h2>{open.name}</h2>
-    <p class="quiet">{open.file}</p>
+    <div>
+      {#if open.thumbnail}
+        <img src={open.thumbnail} alt={open.name}>
+      {:else}
+        <div class="no-picture">No picture</div>
+      {/if}
+      <p class="quiet">{open.file}</p>
+    </div>
+    {#key open.id}
+      <ApproveForm id={open.id} form={forms[open.id]} {approved} />
+    {/key}
   </section>
 {/if}
 
@@ -126,6 +152,10 @@
   .open {
     flex: 1;
     min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 440px));
+    align-content: start;
+    gap: 28px;
     padding: 22px;
     overflow: auto;
   }
@@ -140,21 +170,14 @@
   .no-picture {
     display: grid;
     place-items: center;
-    width: 100%;
-    max-width: 440px;
     aspect-ratio: 1;
     border-radius: var(--corner);
     background: var(--hover);
     color: var(--quiet);
   }
 
-  .open h2 {
-    margin: 14px 0 0;
-    overflow-wrap: anywhere;
-  }
-
   .open p {
-    margin: 4px 0 0;
+    margin: 8px 0 0;
     overflow-wrap: anywhere;
   }
 </style>

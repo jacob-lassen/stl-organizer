@@ -86,26 +86,26 @@ func TestEachZipAndFolderIsOneItem(t *testing.T) {
 	addFile(t, filepath.Join(drive, "_inbox", "readme.txt"), "not shown")
 
 	wantInbox(t, url, `[
-		{"id": 0, "name": "Ardanna", "file": "Ardanna.zip", "status": "ready"},
-		{"id": 1, "name": "Bugs", "file": "Bugs", "status": "ready"},
-		{"id": 2, "name": "Crypt", "file": "Crypt.ZIP", "status": "ready"}
+		{"id": 0, "name": "ardanna", "file": "Ardanna.zip", "status": "ready"},
+		{"id": 1, "name": "bugs", "file": "Bugs", "status": "ready"},
+		{"id": 2, "name": "crypt", "file": "Crypt.ZIP", "status": "ready"}
 	]`)
 }
 
 func TestSuggestedNames(t *testing.T) {
 	for _, test := range []struct{ file, name string }{
-		{"1065_Princess.zip", "Princess"},
-		{"STL_Ardanna_Unsupported.zip", "Ardanna"},
-		{"5738 - Mastiff War Dog (Medium).zip", "Mastiff War Dog (Medium)"},
-		{"Supported.zip", "Supported"},
+		{"1065_Princess.zip", "princess"},
+		{"STL_Ardanna_Unsupported.zip", "ardanna"},
+		{"5738 - Mastiff War Dog (Medium).zip", "mastiff war dog (medium)"},
+		{"Supported.zip", "supported"},
 		{"stl_lys.zip", "stl lys"},
-		{"Bug Lord - pre-supported LYS.zip", "Bug Lord"},
-		{"Orc STL Warrior.zip", "Orc Warrior"},
-		{"Unsupportedly Hostler.zip", "Unsupportedly Hostler"},
-		{"28mm Goblin.zip", "28mm Goblin"},
-		{"STL_1065_Princess.zip", "Princess"},
-		{"Dragon (Supported).zip", "Dragon"},
-		{"Dragon (STL - Pre-Supported) Bust.zip", "Dragon Bust"},
+		{"Bug Lord - pre-supported LYS.zip", "bug lord"},
+		{"Orc STL Warrior.zip", "orc warrior"},
+		{"Unsupportedly Hostler.zip", "unsupportedly hostler"},
+		{"28mm Goblin.zip", "28mm goblin"},
+		{"STL_1065_Princess.zip", "princess"},
+		{"Dragon (Supported).zip", "dragon"},
+		{"Dragon (STL - Pre-Supported) Bust.zip", "dragon bust"},
 	} {
 		drive := t.TempDir()
 		url := startApp(t, drive)
@@ -120,7 +120,7 @@ func TestFolderNameIsCleanedToo(t *testing.T) {
 	url := startApp(t, drive)
 	addFolder(t, drive, "12_Dragon_v1.5", files{"body.stl": "solid"})
 
-	wantInbox(t, url, `[{"id": 0, "name": "Dragon v1.5", "file": "12_Dragon_v1.5", "status": "ready"}]`)
+	wantInbox(t, url, `[{"id": 0, "name": "dragon v1.5", "file": "12_Dragon_v1.5", "status": "ready"}]`)
 }
 
 func TestItemsKeepTheirIDsWhenTheInboxChanges(t *testing.T) {
@@ -129,16 +129,16 @@ func TestItemsKeepTheirIDsWhenTheInboxChanges(t *testing.T) {
 	addZip(t, drive, "Bugs.zip", files{"body.stl": "solid"})
 	addZip(t, drive, "Crypt.zip", files{"wall.stl": "solid"})
 	wantInbox(t, url, `[
-		{"id": 0, "name": "Bugs", "file": "Bugs.zip", "status": "ready"},
-		{"id": 1, "name": "Crypt", "file": "Crypt.zip", "status": "ready"}
+		{"id": 0, "name": "bugs", "file": "Bugs.zip", "status": "ready"},
+		{"id": 1, "name": "crypt", "file": "Crypt.zip", "status": "ready"}
 	]`)
 
 	addZip(t, drive, "Ardanna.zip", files{"body.stl": "solid"})
 	removeFromInbox(t, drive, "Bugs.zip")
 
 	wantInbox(t, url, `[
-		{"id": 2, "name": "Ardanna", "file": "Ardanna.zip", "status": "ready"},
-		{"id": 1, "name": "Crypt", "file": "Crypt.zip", "status": "ready"}
+		{"id": 2, "name": "ardanna", "file": "Ardanna.zip", "status": "ready"},
+		{"id": 1, "name": "crypt", "file": "Crypt.zip", "status": "ready"}
 	]`)
 }
 
@@ -165,8 +165,8 @@ func TestPictureIsTheFirstByFilePath(t *testing.T) {
 	addFolder(t, drive, "Bugs", contents)
 
 	wantInbox(t, url, `[
-		{"id": 0, "name": "Ardanna", "file": "Ardanna.zip", "status": "ready", "thumbnail": "/api/inbox/0/picture"},
-		{"id": 1, "name": "Bugs", "file": "Bugs", "status": "ready", "thumbnail": "/api/inbox/1/picture"}
+		{"id": 0, "name": "ardanna", "file": "Ardanna.zip", "status": "ready", "thumbnail": "/api/inbox/0/picture"},
+		{"id": 1, "name": "bugs", "file": "Bugs", "status": "ready", "thumbnail": "/api/inbox/1/picture"}
 	]`)
 	for _, path := range []string{"/api/inbox/0/picture", "/api/inbox/1/picture"} {
 		status, body := call(t, "GET", url+path, "")
@@ -214,11 +214,11 @@ func TestZipThatIsStillBeingCopiedGetsItsPictureLater(t *testing.T) {
 	}
 
 	addFile(t, path, string(whole[:len(whole)/2]))
-	wantInbox(t, url, `[{"id": 0, "name": "Bugs", "file": "Bugs.zip", "status": "ready"}]`)
+	wantInbox(t, url, `[{"id": 0, "name": "bugs", "file": "Bugs.zip", "status": "ready"}]`)
 
 	addFile(t, path, string(whole))
 	wantInbox(t, url, `[
-		{"id": 0, "name": "Bugs", "file": "Bugs.zip", "status": "ready", "thumbnail": "/api/inbox/0/picture"}
+		{"id": 0, "name": "bugs", "file": "Bugs.zip", "status": "ready", "thumbnail": "/api/inbox/0/picture"}
 	]`)
 }
 
