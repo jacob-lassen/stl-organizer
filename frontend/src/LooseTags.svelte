@@ -4,7 +4,6 @@
   let { chosen = $bindable(), typed = $bindable(), known } = $props()
 
   const id = $props.id()
-  let focused = $state(false)
   let marked = $state() // the name of the offered tag picked with the arrows
 
   const text = $derived(clean(typed))
@@ -35,7 +34,7 @@
     add(typed.split(',').map(clean))
   }
 
-  function input() {
+  function splitAtComma() {
     marked = undefined
     if (typed.includes(',')) addTyped()
   }
@@ -59,51 +58,39 @@
       event.currentTarget.blur()
     }
   }
-
-  function blur() {
-    focused = false
-    marked = undefined
-  }
 </script>
 
-<div class="field">
-  <!-- A label, so a click anywhere in the box goes to the input. -->
-  <label class="box" for={id}>
-    {#each chosen as tag (tag)}
-      <span class="tag">
-        {tag}
-        <button aria-label="Remove {tag}" onclick={() => (chosen = chosen.filter((other) => other !== tag))}>×</button>
-      </span>
+<!-- A label, so a click anywhere in the box goes to the input. -->
+<label class="box" for={id}>
+  {#each chosen as tag (tag)}
+    <span class="tag">
+      {tag}
+      <button aria-label="Remove {tag}" onclick={() => (chosen = chosen.filter((other) => other !== tag))}>×</button>
+    </span>
+  {/each}
+  <input
+    {id}
+    bind:value={typed}
+    oninput={splitAtComma}
+    onkeydown={keydown}
+    onfocus={() => (marked = undefined)}
+    aria-label="Loose tags"
+    placeholder={chosen.length === 0 ? 'forest, reeds' : ''}
+    autocomplete="off"
+  >
+</label>
+{#if offered.length > 0}
+  <!-- Without preventDefault the input loses focus, and the list is gone before the click. -->
+  <div class="offered" role="presentation" onmousedown={(event) => event.preventDefault()}>
+    {#each offered as { name, note } (name)}
+      <button class={{ marked: name === marked }} tabindex="-1" onclick={() => add([name])}>
+        {name} <span>{note}</span>
+      </button>
     {/each}
-    <input
-      {id}
-      bind:value={typed}
-      oninput={input}
-      onkeydown={keydown}
-      onfocus={() => (focused = true)}
-      onblur={blur}
-      aria-label="Loose tags"
-      placeholder={chosen.length === 0 ? 'forest, reeds' : ''}
-      autocomplete="off"
-    >
-  </label>
-  {#if focused && offered.length > 0}
-    <!-- Without preventDefault the input loses focus, and the list is gone before the click. -->
-    <div class="offered" role="presentation" onmousedown={(event) => event.preventDefault()}>
-      {#each offered as { name, note } (name)}
-        <button class={{ marked: name === marked }} tabindex="-1" onclick={() => add([name])}>
-          {name} <span>{note}</span>
-        </button>
-      {/each}
-    </div>
-  {/if}
-</div>
+  </div>
+{/if}
 
 <style>
-  .field {
-    position: relative;
-  }
-
   .box {
     display: flex;
     flex-wrap: wrap;
@@ -147,12 +134,13 @@
     background: none;
   }
 
+  /* The list shows only while the input has focus. */
+  .box:not(:has(input:focus)) + .offered {
+    display: none;
+  }
+
   .offered {
-    position: absolute;
-    z-index: 1;
-    top: calc(100% + 4px);
-    left: 0;
-    right: 0;
+    margin-top: 4px;
     border: 1px solid var(--border);
     border-radius: var(--corner);
     background: var(--menu);

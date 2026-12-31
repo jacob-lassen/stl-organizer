@@ -84,7 +84,8 @@
     <p class="quiet">Fill in producer and name to go on to tags.</p>
   {/if}
 
-  <button class="approve" disabled={!ready} onclick={approve}>
+  <!-- Without preventDefault the loose tags lose focus, their list closes, and the button moves before the click. -->
+  <button class="approve" disabled={!ready} onmousedown={(event) => event.preventDefault()} onclick={approve}>
     {form.ingesting ? 'Ingesting…' : 'Approve'}
   </button>
 </fieldset>
