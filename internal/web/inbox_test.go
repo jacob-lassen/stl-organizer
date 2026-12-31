@@ -103,6 +103,9 @@ func TestSuggestedNames(t *testing.T) {
 		{"Orc STL Warrior.zip", "Orc Warrior"},
 		{"Unsupportedly Hostler.zip", "Unsupportedly Hostler"},
 		{"28mm Goblin.zip", "28mm Goblin"},
+		{"STL_1065_Princess.zip", "Princess"},
+		{"Dragon (Supported).zip", "Dragon"},
+		{"Dragon (STL - Pre-Supported) Bust.zip", "Dragon Bust"},
 	} {
 		drive := t.TempDir()
 		url := startApp(t, drive)
