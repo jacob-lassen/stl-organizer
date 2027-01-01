@@ -5,7 +5,8 @@
 </script>
 
 <script>
-  import ApproveForm from './ApproveForm.svelte'
+  import { api } from './api.js'
+  import KitForm from './KitForm.svelte'
 
   let { items, reload } = $props()
 
@@ -27,16 +28,16 @@
       collection: '',
       name: item.name,
       tags: [],
-      looseTags: [],
       typedTag: '',
-      ingesting: false,
+      saving: false,
     }
     openId = item.id
   }
 
   // The form is removed after the item is, because an item dropped later with
   // the same file name gets the same id.
-  async function approved(id) {
+  async function approve(id, kit) {
+    await api('POST', `inbox/${id}/approve`, kit)
     await reload()
     delete forms[id]
   }
@@ -77,7 +78,11 @@
       <p class="quiet">{open.file}</p>
     </div>
     {#key open.id}
-      <ApproveForm id={open.id} form={forms[open.id]} {approved} />
+      <KitForm
+        form={forms[open.id]}
+        button={forms[open.id].saving ? 'Ingesting…' : 'Approve'}
+        save={(kit) => approve(open.id, kit)}
+      />
     {/key}
   </section>
 {/if}
