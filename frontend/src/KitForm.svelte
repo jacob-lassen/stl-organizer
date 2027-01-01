@@ -12,8 +12,9 @@
 
   // form comes from formFor, and save gets the kit when the button is clicked.
   // locked has tags that are shown but can't be changed. above and message are
-  // shown above the fields, and between the fields and the tags.
-  let { form, buttonText, save, locked = [], above, message } = $props()
+  // shown above the fields, and between the fields and the tags. waitText is beside
+  // the button, which can't be clicked as long as there is one.
+  let { form, buttonText, save, locked = [], above, message, waitText = '' } = $props()
 
   let producers = $state([])
   let tags = $state()
@@ -126,9 +127,17 @@
   {/if}
 
   <!-- Without preventDefault the loose tags lose focus, their list closes, and the button moves before the click. -->
-  <button class="save" disabled={!ready} onmousedown={(event) => event.preventDefault()} onclick={submit}>
-    {buttonText}
-  </button>
+  <div class="bottom">
+    <button
+      class="save"
+      disabled={!ready || waitText !== ''}
+      onmousedown={(event) => event.preventDefault()}
+      onclick={submit}
+    >
+      {buttonText}
+    </button>
+    {#if waitText}<span class="quiet">{waitText}</span>{/if}
+  </div>
 </fieldset>
 
 <style>
@@ -202,8 +211,14 @@
     filter: grayscale(1);
   }
 
-  .save {
+  .bottom {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     margin-top: 18px;
+  }
+
+  .save {
     padding: 0.45em 0.95em;
     border: 1px solid var(--selected);
     border-radius: var(--corner);
