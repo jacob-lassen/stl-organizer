@@ -77,7 +77,7 @@ func (s *Service) Approve(id int, kit kits.Kit) (approved kits.Kit, isNew bool, 
 	if isNew {
 		kit, err = s.kits.Add(kit, item, pathsInKit)
 	} else {
-		kit, err = s.kits.AddTo(*existing, kit, item, pathsInKit)
+		kit, err = s.kits.AddTo(existing.ID, kit, item, pathsInKit)
 	}
 	if err != nil {
 		return kit, false, err

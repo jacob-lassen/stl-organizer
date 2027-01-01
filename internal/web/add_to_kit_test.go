@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // wantMatch asks whether a kit exists, and checks the answer.
@@ -192,4 +193,44 @@ func TestFailedIngestLeavesTheKitThatExistsAsItWas(t *testing.T) {
 		t.Errorf("the folder made by the failed ingest is still there")
 	}
 	wantOK(t, url+"/api/kits", kits)
+}
+
+func TestEditDuringAnIngestWaitsForIt(t *testing.T) {
+	for _, test := range []struct{ changes, name, tags string }{
+		{`{"name": "stone"}`, "stone", `["orc", "priest"]`},
+		{`{"tags": ["orc", "hero"]}`, "ardanna", `["orc", "hero"]`},
+	} {
+		drive := t.TempDir()
+		addKit(t, drive, "loot studios/ardanna", `{"name": "ardanna", "producer": "loot studios", "tags": ["orc"]}`)
+		url := startApp(t, drive)
+		finish := addSlowFolder(t, drive, "a", files{"body.stl": "solid"})
+		approved, edited := make(chan int), make(chan int)
+		go func() {
+			status, _ := approve(t, url, `{"producer": "loot studios", "name": "ardanna", "tags": ["priest"]}`)
+			approved <- status
+		}()
+		waitFor(t, filepath.Join(drive, "library", "loot studios", "ardanna", "body.stl"))
+
+		go func() {
+			status, _ := call(t, "PATCH", url+"/api/kits/1", test.changes)
+			edited <- status
+		}()
+		time.Sleep(50 * time.Millisecond) // time for the app to get the change
+		finish()
+
+		if got := <-approved; got != 200 {
+			t.Errorf("status of the ingest is %d, want 200", got)
+		}
+		if got := <-edited; got != 200 {
+			t.Errorf("status of the change is %d, want 200", got)
+		}
+		wantFiles(t, filepath.Join(drive, "library"), files{
+			"loot studios/" + test.name + "/body.stl": "solid", "loot studios/" + test.name + "/slow.stl": "slow",
+		})
+		want := `[{
+			"id": 1, "name": "` + test.name + `", "producer": "loot studios", "collection": "", "tags": ` + test.tags + `
+		}]`
+		wantOK(t, url+"/api/kits", want)
+		wantOK(t, startApp(t, drive)+"/api/kits", want)
+	}
 }

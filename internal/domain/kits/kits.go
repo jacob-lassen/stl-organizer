@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/jacob-lassen/stl-organizer/internal/adapters/disk"
 	"github.com/jacob-lassen/stl-organizer/internal/domain/tags"
@@ -50,6 +51,8 @@ type Service struct {
 	library    string
 	tags       *tags.Service
 	repository repository
+
+	changing sync.Mutex // an existing kit is changed by one at a time, so a change made during an ingest waits
 }
 
 // Producer is someone who made kits, with the collections they are in.
@@ -112,11 +115,18 @@ func (s *Service) Add(kit Kit, zipOrFolder string, files map[string]string) (Kit
 // AddTo copies files from inside a zip or folder to the folder of a kit that
 // exists, and adds the tags and Ingested of added to it. files is the same as for
 // Add. A file that is already in the kit is skipped.
-func (s *Service) AddTo(kit, added Kit, zipOrFolder string, files map[string]string) (Kit, error) {
+func (s *Service) AddTo(id int64, added Kit, zipOrFolder string, files map[string]string) (Kit, error) {
+	s.changing.Lock()
+	defer s.changing.Unlock()
+
+	kit, err := s.Get(id)
+	if err != nil {
+		return kit, err
+	}
 	if err := s.repository.fillFromFile(&kit); err != nil {
 		return kit, err
 	}
-	files, err := s.repository.besideExisting(kit.folder, zipOrFolder, files)
+	files, err = s.repository.besideExisting(kit.folder, zipOrFolder, files)
 	if err != nil {
 		return kit, err
 	}
@@ -149,14 +159,22 @@ func (k *Kit) addPictures(files map[string]string) {
 	}
 }
 
-// Edit gives a kit the name, producer, collection and tags of changed. The kit's
-// folder only moves if it gets another name, producer or collection.
-func (s *Service) Edit(id int64, changed Kit) (Kit, error) {
-	changed, err := Clean(changed)
-	if err != nil {
-		return changed, err
-	}
+// Edit gives a kit the name, producer, collection and tags that change returns.
+// change gets the kit as it is now. The kit's folder only moves if it gets another
+// name, producer or collection.
+func (s *Service) Edit(id int64, change func(Kit) (Kit, error)) (Kit, error) {
+	s.changing.Lock()
+	defer s.changing.Unlock()
+
 	kit, err := s.Get(id)
+	if err != nil {
+		return kit, err
+	}
+	changed, err := change(kit)
+	if err != nil {
+		return kit, err
+	}
+	changed, err = Clean(changed)
 	if err != nil {
 		return kit, err
 	}
