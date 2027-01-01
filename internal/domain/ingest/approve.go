@@ -9,13 +9,11 @@ import (
 )
 
 // Approve copies an item's files to the library as a new kit, and moves the
-// item out of the Inbox. kit has what the user filled in, except the tags typed as
-// loose, which are in looseTags.
-func (s *Service) Approve(id int, kit kits.Kit, looseTags []string) (kits.Kit, error) {
+// item out of the Inbox. kit has what the user filled in.
+func (s *Service) Approve(id int, kit kits.Kit) (kits.Kit, error) {
 	s.approving.Lock()
 	defer s.approving.Unlock()
 
-	kit.Tags = append(kit.Tags, looseTags...)
 	kit, err := kits.Clean(kit)
 	if err != nil {
 		return kit, err
@@ -64,7 +62,7 @@ func (s *Service) Approve(id int, kit kits.Kit, looseTags []string) (kits.Kit, e
 		kit.Ingested = append(kit.Ingested, kits.Ingested{File: file, Hash: hash})
 	}
 
-	kit, err = s.kits.Add(kit, looseTags, item, pathsInKit)
+	kit, err = s.kits.Add(kit, item, pathsInKit)
 	if err != nil {
 		return kit, err
 	}

@@ -75,38 +75,27 @@ func TestTagsFileIsReadableByHand(t *testing.T) {
 	}
 }
 
-func TestAddingALooseTagThatExistsIsRefused(t *testing.T) {
+func TestAddingATagThatExistsIsRefused(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
 	call(t, "POST", url+"/api/tags", `{"name": "orc"}`)
 
-	status, body := call(t, "POST", url+"/api/tags", `{"name": "Orc"}`)
+	for _, test := range []struct{ tag, message string }{
+		{`{"name": "Orc"}`, `{"error": "\"orc\" already exists under loose"}`},
+		{`{"name": "terrain"}`, `{"error": "\"terrain\" already exists under type"}`},
+		{`{"name": "fantasy"}`, `{"error": "\"fantasy\" already exists under setting"}`},
+	} {
+		status, body := call(t, "POST", url+"/api/tags", test.tag)
 
-	wantRefused(t, status, body, 409, `\"orc\" already exists`)
+		if status != 409 {
+			t.Errorf("%s: status is %d, want 409", test.tag, status)
+		}
+		wantJSON(t, body, test.message)
+	}
 	wantTagsFile(t, drive, `{
 		"type": ["miniature", "terrain", "scenery", "bits", "base", "bust", "accessory"],
 		"setting": ["fantasy", "sci-fi", "historic", "modern"],
 		"loose": ["orc"]
-	}`)
-}
-
-func TestTypeOrSettingTagCanAlsoBeALooseTag(t *testing.T) {
-	drive := t.TempDir()
-	url := startApp(t, drive)
-
-	for _, name := range []string{"terrain", "fantasy"} {
-		if status, body := call(t, "POST", url+"/api/tags", `{"name": "`+name+`"}`); status != 201 {
-			t.Errorf("adding %s: status is %d, want 201: %s", name, status, body)
-		}
-	}
-	if status, body := call(t, "DELETE", url+"/api/tags/fantasy", ""); status != 204 {
-		t.Errorf("removing fantasy: status is %d, want 204: %s", status, body)
-	}
-
-	wantTagsFile(t, drive, `{
-		"type": ["miniature", "terrain", "scenery", "bits", "base", "bust", "accessory"],
-		"setting": ["fantasy", "sci-fi", "historic", "modern"],
-		"loose": ["terrain"]
 	}`)
 }
 
@@ -131,8 +120,8 @@ func TestRemovingATypeOrSettingTagIsRefused(t *testing.T) {
 	url := startApp(t, drive)
 
 	for _, test := range []struct{ name, message string }{
-		{"terrain", `{"error": "\"terrain\" is a predefined tag and can't be removed"}`},
-		{"fantasy", `{"error": "\"fantasy\" is a predefined tag and can't be removed"}`},
+		{"terrain", `{"error": "\"terrain\" is a type tag and can't be removed"}`},
+		{"fantasy", `{"error": "\"fantasy\" is a setting tag and can't be removed"}`},
 	} {
 		status, body := call(t, "DELETE", url+"/api/tags/"+test.name, "")
 
