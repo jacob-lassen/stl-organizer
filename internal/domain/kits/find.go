@@ -38,6 +38,16 @@ func (s *Service) Match(kit Kit) (*Kit, error) {
 	return nil, nil
 }
 
+// IngestedAs returns the kit that a zip with this hash was ingested into, or nil if
+// there is none.
+func (s *Service) IngestedAs(hash string) (*Kit, error) {
+	kits, err := s.repository.allWithHash(hash)
+	if err != nil || len(kits) == 0 {
+		return nil, err
+	}
+	return &kits[0], nil
+}
+
 // hasWords tells whether every word is somewhere in the kit's name, producer,
 // collection or tags. The words must be in lowercase, as those are.
 func (k Kit) hasWords(words []string) bool {

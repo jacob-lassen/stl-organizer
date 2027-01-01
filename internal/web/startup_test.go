@@ -40,7 +40,7 @@ func TestProducersWithTheirCollections(t *testing.T) {
 		`{"producer": "loot studios", "collection": "bugs", "name": "beetle"}`,
 		`{"producer": "loot studios", "name": "Rock"}`,
 	} {
-		addZip(t, drive, "a.zip", files{"body.stl": "solid"})
+		addZip(t, drive, "a.zip", files{"body.stl": kit}) // each zip is another one
 		wantApproved(t, url, kit)
 	}
 
@@ -66,7 +66,7 @@ func TestNothingIsLostWithoutTheDatabase(t *testing.T) {
 	wantProducers(t, url, `[{"name": "loot studios", "collections": ["vampires"]}]`)
 	_, after := call(t, "GET", url+"/api/tags", "")
 	wantJSON(t, after, tags)
-	addZip(t, drive, "a.zip", files{"body.stl": "solid"})
+	addZip(t, drive, "a.zip", files{"sword.stl": "sword"})
 	wantAdded(t, url, `{"producer": "loot studios", "collection": "vampires", "name": "ardanna"}`, `{
 		"id": 1, "name": "ardanna", "producer": "loot studios", "collection": "vampires", "tags": ["orc"], "pictures": []
 	}`)

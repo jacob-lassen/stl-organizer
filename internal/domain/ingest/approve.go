@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -36,6 +37,13 @@ func (s *Service) Approve(id int, kit kits.Kit) (approved kits.Kit, isNew bool, 
 	item := filepath.Join(s.inbox, file)
 	if !disk.Exists(item) {
 		return kit, false, ErrGone
+	}
+	_, ingestedAs, err := s.statusOf(file)
+	if err != nil {
+		return kit, false, err
+	}
+	if ingestedAs != "" {
+		return kit, false, fmt.Errorf("%s %w %s", file, ErrIngested, ingestedAs)
 	}
 	existing, err := s.kits.Match(kit)
 	if err != nil {

@@ -35,6 +35,11 @@ func (r repository) createTables() error {
 			tag    TEXT NOT NULL
 		);
 		CREATE INDEX tags_of_kit ON kit_tags (kit_id);
+		CREATE TABLE kit_ingested (
+			kit_id INTEGER NOT NULL REFERENCES kits (id),
+			hash   TEXT NOT NULL
+		);
+		CREATE INDEX kits_with_hash ON kit_ingested (hash);
 	`)
 	return err
 }
@@ -169,16 +174,21 @@ func (r repository) add(kits ...*Kit) error {
 		if kit.ID, err = result.LastInsertId(); err != nil {
 			return err
 		}
-		if err := addTags(tx, *kit); err != nil {
+		if err := addTagsAndHashes(tx, *kit); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
 }
 
-func addTags(tx *sql.Tx, kit Kit) error {
+func addTagsAndHashes(tx *sql.Tx, kit Kit) error {
 	for _, tag := range kit.Tags {
 		if _, err := tx.Exec(`INSERT INTO kit_tags (kit_id, tag) VALUES (?, ?)`, kit.ID, tag); err != nil {
+			return err
+		}
+	}
+	for _, zip := range kit.Ingested {
+		if _, err := tx.Exec(`INSERT INTO kit_ingested (kit_id, hash) VALUES (?, ?)`, kit.ID, zip.Hash); err != nil {
 			return err
 		}
 	}
@@ -198,7 +208,7 @@ func (r repository) saveFile(kit Kit) error {
 	return disk.WriteJSON(filepath.Join(kit.folder, "kit.json"), kit)
 }
 
-// update saves a changed kit in the database.
+// update saves a changed kit in the database. The kit must have its Ingested.
 func (r repository) update(kit Kit) error {
 	pictures, err := json.Marshal(kit.Pictures)
 	if err != nil {
@@ -218,7 +228,10 @@ func (r repository) update(kit Kit) error {
 	if _, err := tx.Exec(`DELETE FROM kit_tags WHERE kit_id = ?`, kit.ID); err != nil {
 		return err
 	}
-	if err := addTags(tx, kit); err != nil {
+	if _, err := tx.Exec(`DELETE FROM kit_ingested WHERE kit_id = ?`, kit.ID); err != nil {
+		return err
+	}
+	if err := addTagsAndHashes(tx, kit); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -232,6 +245,11 @@ func (r repository) all() ([]Kit, error) {
 // allByProducer returns every kit, sorted by producer and collection.
 func (r repository) allByProducer() ([]Kit, error) {
 	return r.find("ORDER BY producer, collection, id")
+}
+
+// allWithHash returns the kits that a zip with this hash was ingested into.
+func (r repository) allWithHash(hash string) ([]Kit, error) {
+	return r.find("WHERE id IN (SELECT kit_id FROM kit_ingested WHERE hash = ?) ORDER BY id", hash)
 }
 
 // get returns one kit, or ErrGone.

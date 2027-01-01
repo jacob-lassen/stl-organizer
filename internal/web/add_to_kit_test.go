@@ -135,7 +135,7 @@ func TestFilesAlreadyInTheKitAreSkippedOrNumbered(t *testing.T) {
 
 			// The folder has the same files as the zip, so it adds nothing.
 			for _, id := range []string{"0", "1"} {
-				call(t, "GET", url+"/api/inbox", "")
+				checkedInbox(t, url)
 				status, body := call(t, "POST", url+"/api/inbox/"+id+"/approve", ardanna)
 
 				if status != 200 {
@@ -154,7 +154,7 @@ func TestKitWithoutAThumbnailGetsOneFromTheNewFiles(t *testing.T) {
 	wantApproved(t, url, ardanna)
 	addFolder(t, drive, "a", files{"body.stl": "solid", "renders/b.jpg": "b", "renders/a.jpg": "a"})
 
-	call(t, "GET", url+"/api/inbox", "")
+	checkedInbox(t, url)
 	status, body := call(t, "POST", url+"/api/inbox/1/approve", ardanna)
 
 	if status != 200 {

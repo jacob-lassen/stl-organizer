@@ -14,11 +14,12 @@ type inboxAPI struct {
 }
 
 type inboxItem struct {
-	ID        int    `json:"id"`
-	Name      string `json:"name"`
-	Thumbnail string `json:"thumbnail,omitempty"`
-	File      string `json:"file"`
-	Status    string `json:"status"`
+	ID         int           `json:"id"`
+	Name       string        `json:"name"`
+	Thumbnail  string        `json:"thumbnail,omitempty"`
+	File       string        `json:"file"`
+	Status     ingest.Status `json:"status"`
+	IngestedAs string        `json:"ingestedAs,omitempty"`
 }
 
 func (api inboxAPI) list(w http.ResponseWriter, r *http.Request) {
@@ -34,11 +35,12 @@ func (api inboxAPI) list(w http.ResponseWriter, r *http.Request) {
 			thumbnail = fmt.Sprintf("/api/inbox/%d/picture", item.ID)
 		}
 		result = append(result, inboxItem{
-			ID:        item.ID,
-			Name:      item.Name,
-			Thumbnail: thumbnail,
-			File:      item.File,
-			Status:    "ready",
+			ID:         item.ID,
+			Name:       item.Name,
+			Thumbnail:  thumbnail,
+			File:       item.File,
+			Status:     item.Status,
+			IngestedAs: item.IngestedAs,
 		})
 	}
 	writeJSON(w, http.StatusOK, result)

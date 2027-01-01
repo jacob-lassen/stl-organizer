@@ -19,6 +19,8 @@ type Item struct {
 	Name       string // the suggested name
 	File       string // the name of the zip or folder
 	HasPicture bool
+	Status     Status
+	IngestedAs string // the name of the kit it was ingested into, if it was
 }
 
 // Service looks at what is in the Inbox, and moves it to the library.
@@ -51,11 +53,17 @@ func (s *Service) Items() ([]Item, error) {
 	}
 	var items []Item
 	for _, file := range names {
+		status, ingestedAs, err := s.statusOf(file)
+		if err != nil {
+			return nil, err
+		}
 		items = append(items, Item{
 			ID:         s.idOf(file),
 			Name:       suggestName(file),
 			File:       file,
 			HasPicture: firstPicture(filepath.Join(s.inbox, file)) != "",
+			Status:     status,
+			IngestedAs: ingestedAs,
 		})
 	}
 	return items, nil
