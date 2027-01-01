@@ -83,25 +83,41 @@ func picturesIn(folder, thumbnail string) ([]string, error) {
 	return pictures, err
 }
 
-// writeFiles puts files in a kit's folder, and saves its kit.json. If it fails,
-// every file it wrote is deleted again.
-func (r repository) writeFiles(kit Kit, zipOrFolder string, files map[string]string) error {
-	targets := map[string]string{}
-	for file, pathInKit := range files {
-		targets[file] = filepath.Join(kit.folder, pathInKit)
-	}
+// create fills a new kit's folder. If it fails, everything it wrote is deleted
+// again.
+func (r repository) create(kit Kit, zipOrFolder string, files map[string]string) error {
 	var newFiles disk.NewFiles
-	err := newFiles.Copy(zipOrFolder, targets)
-	isNew := kit.ID == 0
-	if err == nil && isNew {
+	err := newFiles.Copy(zipOrFolder, targetsIn(kit.folder, files))
+	if err == nil {
 		err = newFiles.WriteJSON(filepath.Join(kit.folder, "kit.json"), kit)
-	} else if err == nil {
+	}
+	if err != nil {
+		newFiles.Delete()
+	}
+	return err
+}
+
+// addFiles puts new files in the folder of a kit that exists, and then saves its
+// kit.json. If it fails, the files it wrote are deleted again.
+func (r repository) addFiles(kit Kit, zipOrFolder string, files map[string]string) error {
+	var newFiles disk.NewFiles
+	err := newFiles.Copy(zipOrFolder, targetsIn(kit.folder, files))
+	if err == nil {
 		err = r.saveFile(kit)
 	}
 	if err != nil {
 		newFiles.Delete()
 	}
 	return err
+}
+
+// targetsIn returns files with the full path of where each one goes.
+func targetsIn(folder string, files map[string]string) map[string]string {
+	targets := map[string]string{}
+	for file, pathInKit := range files {
+		targets[file] = filepath.Join(folder, pathInKit)
+	}
+	return targets
 }
 
 // besideExisting returns the files to write to a folder that has files already. A
@@ -111,6 +127,7 @@ func (r repository) besideExisting(folder, zipOrFolder string, files map[string]
 	pathsInKit := slices.Collect(maps.Values(files))
 	result := map[string]string{}
 	for file, pathInKit := range files {
+		extension := path.Ext(pathInKit)
 		target, isThere := pathInKit, false
 		for n := 2; !isThere && disk.Exists(filepath.Join(folder, target)); n++ {
 			var err error
@@ -118,10 +135,10 @@ func (r repository) besideExisting(folder, zipOrFolder string, files map[string]
 			if err != nil {
 				return nil, err
 			}
-			target = withNumber(pathInKit, n)
+			target = disk.WithNumber(pathInKit, extension, n)
 			for slices.Contains(pathsInKit, target) { // another new file has this name
 				n++
-				target = withNumber(pathInKit, n)
+				target = disk.WithNumber(pathInKit, extension, n)
 			}
 		}
 		if !isThere {
@@ -129,11 +146,6 @@ func (r repository) besideExisting(folder, zipOrFolder string, files map[string]
 		}
 	}
 	return result, nil
-}
-
-func withNumber(file string, n int) string {
-	extension := path.Ext(file)
-	return fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(file, extension), n, extension)
 }
 
 // add puts kits in the database and gives them their id.

@@ -105,13 +105,17 @@ func MoveInto(folder, path string) error {
 	name, extension := filepath.Base(path), ""
 	if !IsFolder(path) {
 		extension = filepath.Ext(name)
-		name = strings.TrimSuffix(name, extension)
 	}
-	target := filepath.Join(folder, name+extension)
+	target := filepath.Join(folder, name)
 	for n := 2; Exists(target); n++ {
-		target = filepath.Join(folder, fmt.Sprintf("%s (%d)%s", name, n, extension))
+		target = filepath.Join(folder, WithNumber(name, extension, n))
 	}
 	return os.Rename(path, target)
+}
+
+// WithNumber puts a number in a path, before its extension.
+func WithNumber(path, extension string, n int) string {
+	return fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(path, extension), n, extension)
 }
 
 // MoveTo moves a folder to target, and makes the folders target is in. If it

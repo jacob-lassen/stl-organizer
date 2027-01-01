@@ -106,7 +106,7 @@ func Clean(kit Kit) (Kit, error) {
 func (s *Service) Add(kit Kit, zipOrFolder string, files map[string]string) (Kit, error) {
 	kit.folder = filepath.Join(s.library, folderOf(kit))
 	kit.addPictures(files)
-	if err := s.repository.writeFiles(kit, zipOrFolder, files); err != nil {
+	if err := s.repository.create(kit, zipOrFolder, files); err != nil {
 		return kit, err
 	}
 	return kit, s.index(&kit)
@@ -133,7 +133,7 @@ func (s *Service) AddTo(id int64, added Kit, zipOrFolder string, files map[strin
 	kit.Tags = tags.CleanAll(append(kit.Tags, added.Tags...))
 	kit.Ingested = append(kit.Ingested, added.Ingested...)
 	kit.addPictures(files)
-	if err := s.repository.writeFiles(kit, zipOrFolder, files); err != nil {
+	if err := s.repository.addFiles(kit, zipOrFolder, files); err != nil {
 		return kit, err
 	}
 	if err := s.repository.update(kit); err != nil {
