@@ -1,6 +1,7 @@
 <script>
   import { onMount, tick } from 'svelte'
   import { api } from './api.js'
+  import Gallery, { madeBy } from './Gallery.svelte'
   import KitForm, { formFor } from './KitForm.svelte'
   import TagColumn from './TagColumn.svelte'
 
@@ -50,17 +51,13 @@
     loadTags()
   }
 
-  async function openKit(id, button) {
-    show(await api('GET', `kits/${id}`))
+  async function openKit(kit, button) {
+    show(await api('GET', `kits/${kit.id}`))
     // The side panel makes the gallery narrower, which can move the kit out of view.
     await tick()
     button.scrollIntoView({ block: 'nearest' })
   }
 </script>
-
-{#snippet madeBy(kit)}
-  {kit.producer}{#if kit.collection}{' / '}{kit.collection}{/if}
-{/snippet}
 
 <TagColumn {kits} {tags} bind:chosen />
 
@@ -79,21 +76,7 @@
   {#if narrowed && kits.length === 0}
     <div class="quiet">No kits match.</div>
   {/if}
-  <div class="gallery">
-    {#each kits as kit (kit.id)}
-      <button
-        class={{ kit: true, selected: kit.id === open?.id }}
-        aria-current={kit.id === open?.id ? 'true' : undefined}
-        onclick={(event) => openKit(kit.id, event.currentTarget)}
-      >
-        <span class="picture">
-          {#if kit.thumbnail}<img src={kit.thumbnail} alt="" loading="lazy">{:else}No picture{/if}
-        </span>
-        <strong>{kit.name}</strong>
-        <span class="quiet">{@render madeBy(kit)}</span>
-      </button>
-    {/each}
-  </div>
+  <Gallery {kits} selectedId={open?.id} onpick={openKit} --kit-width="190px" />
 </section>
 
 {#if open}
@@ -104,7 +87,7 @@
         <button onclick={() => (open = undefined)}>Close</button>
       </div>
       <h2>{open.name}</h2>
-      <p class="quiet">{@render madeBy(open)}</p>
+      <p class="quiet">{madeBy(open)}</p>
       {#each open.pictures as picture (picture)}
         <img src={picture} alt={open.name}>
       {:else}
@@ -142,25 +125,6 @@
     max-width: 440px;
   }
 
-  .gallery {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-    gap: 18px 10px;
-  }
-
-  /* A button puts its contents halfway down, but a grid can put them at the top. */
-  .kit {
-    display: grid;
-    align-content: start;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    text-align: left;
-    overflow-wrap: anywhere;
-    scroll-margin: 22px;
-  }
-
   .picture {
     display: grid;
     place-items: center;
@@ -170,27 +134,6 @@
     color: var(--quiet);
     font-size: 0.87em;
     overflow: hidden;
-  }
-
-  .picture img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .kit.selected .picture {
-    outline: 3px solid var(--selected);
-    outline-offset: 2px;
-  }
-
-  strong {
-    padding: 8px 2px 0;
-    font-weight: 600;
-    line-height: 1.25;
-  }
-
-  .kit .quiet {
-    padding: 0 2px;
   }
 
   aside {

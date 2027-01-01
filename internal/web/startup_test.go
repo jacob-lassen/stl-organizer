@@ -67,8 +67,9 @@ func TestNothingIsLostWithoutTheDatabase(t *testing.T) {
 	_, after := call(t, "GET", url+"/api/tags", "")
 	wantJSON(t, after, tags)
 	addZip(t, drive, "a.zip", files{"body.stl": "solid"})
-	status, body := approve(t, url, `{"producer": "loot studios", "collection": "vampires", "name": "ardanna"}`)
-	wantRefused(t, status, body, 409, "loot studios already has a kit named ardanna")
+	wantAdded(t, url, `{"producer": "loot studios", "collection": "vampires", "name": "ardanna"}`, `{
+		"id": 1, "name": "ardanna", "producer": "loot studios", "collection": "vampires", "tags": ["orc"], "pictures": []
+	}`)
 }
 
 func TestStartupShowsWhatIsOnTheDrive(t *testing.T) {

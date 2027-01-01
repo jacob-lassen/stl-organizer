@@ -23,6 +23,21 @@ func (s *Service) Find(search string, chosen []string) ([]Kit, error) {
 	}), nil
 }
 
+// Match returns the kit with the producer, collection and name of kit, or nil if
+// there is none. kit must have passed Clean.
+func (s *Service) Match(kit Kit) (*Kit, error) {
+	kits, err := s.repository.all()
+	if err != nil {
+		return nil, err
+	}
+	for _, other := range kits {
+		if other.isSameAs(kit) {
+			return &other, nil
+		}
+	}
+	return nil, nil
+}
+
 // hasWords tells whether every word is somewhere in the kit's name, producer,
 // collection or tags. The words must be in lowercase, as those are.
 func (k Kit) hasWords(words []string) bool {

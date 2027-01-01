@@ -78,19 +78,15 @@ func (api kitsAPI) edit(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	found, err := api.kits.Get(id)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	// Decode only replaces the fields that are in the request, so the others
-	// stay as they are.
-	fields := kitFields{found.Name, found.Producer, found.Collection, found.Tags}
-	if err := json.NewDecoder(r.Body).Decode(&fields); err != nil {
-		writeError(w, errNotJSON)
-		return
-	}
-	edited, err := api.kits.Edit(id, fields.toKit())
+	edited, err := api.kits.Edit(id, func(kit kits.Kit) (kits.Kit, error) {
+		// Decode only replaces the fields that are in the request, so the others
+		// stay as they are.
+		fields := kitFields{kit.Name, kit.Producer, kit.Collection, kit.Tags}
+		if err := json.NewDecoder(r.Body).Decode(&fields); err != nil {
+			return kit, errNotJSON
+		}
+		return fields.toKit(), nil
+	})
 	if err != nil {
 		writeError(w, err)
 		return

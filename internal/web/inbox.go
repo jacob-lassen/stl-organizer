@@ -68,6 +68,24 @@ func itemID(r *http.Request) (int, error) {
 	return id, nil
 }
 
+func (api inboxAPI) match(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	fields := kitFields{Name: query.Get("name"), Producer: query.Get("producer"), Collection: query.Get("collection")}
+	found, err := api.ingest.Match(fields.toKit())
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	var result struct {
+		Kit *kit `json:"kit"`
+	}
+	if found != nil {
+		detail := withPictures(*found)
+		result.Kit = &detail.kit
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
 // approve does not look at whether the page is still there (r.Context), so an
 // ingest that has started also finishes when the tab is closed.
 func (api inboxAPI) approve(w http.ResponseWriter, r *http.Request) {
@@ -81,10 +99,14 @@ func (api inboxAPI) approve(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errNotJSON)
 		return
 	}
-	approved, err := api.ingest.Approve(id, fields.toKit())
+	approved, isNew, err := api.ingest.Approve(id, fields.toKit())
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, withPictures(approved))
+	status := http.StatusOK
+	if isNew {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, withPictures(approved))
 }

@@ -24,13 +24,23 @@ func ReadJSON(path string, value any) error {
 	return json.Unmarshal(contents, value)
 }
 
-// WriteJSON saves value as a JSON file, replacing the file if it exists.
+// WriteJSON saves value as a JSON file, replacing the file if it exists. That file
+// is only replaced once all of the new one is written, so if it fails, such as on a
+// full drive, the file is as it was.
 func WriteJSON(path string, value any) error {
 	contents, err := toJSON(value)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, contents, 0o644)
+	temporary := path + ".tmp"
+	err = os.WriteFile(temporary, contents, 0o644)
+	if err == nil {
+		err = os.Rename(temporary, path)
+	}
+	if err != nil {
+		os.Remove(temporary)
+	}
+	return err
 }
 
 func toJSON(value any) ([]byte, error) {
@@ -95,13 +105,17 @@ func MoveInto(folder, path string) error {
 	name, extension := filepath.Base(path), ""
 	if !IsFolder(path) {
 		extension = filepath.Ext(name)
-		name = strings.TrimSuffix(name, extension)
 	}
-	target := filepath.Join(folder, name+extension)
+	target := filepath.Join(folder, name)
 	for n := 2; Exists(target); n++ {
-		target = filepath.Join(folder, fmt.Sprintf("%s (%d)%s", name, n, extension))
+		target = filepath.Join(folder, WithNumber(name, extension, n))
 	}
 	return os.Rename(path, target)
+}
+
+// WithNumber puts a number in a path, before its extension.
+func WithNumber(path, extension string, n int) string {
+	return fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(path, extension), n, extension)
 }
 
 // MoveTo moves a folder to target, and makes the folders target is in. If it

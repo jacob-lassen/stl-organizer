@@ -44,6 +44,7 @@ func New(drive string, page fs.FS) (http.Handler, error) {
 	mux.HandleFunc("DELETE /api/tags/{name}", tagEndpoints.remove)
 	inboxEndpoints := inboxAPI{ingestService}
 	mux.HandleFunc("GET /api/inbox", inboxEndpoints.list)
+	mux.HandleFunc("GET /api/inbox/match", inboxEndpoints.match)
 	mux.HandleFunc("GET /api/inbox/{id}/picture", inboxEndpoints.picture)
 	mux.HandleFunc("POST /api/inbox/{id}/approve", inboxEndpoints.approve)
 	kitEndpoints := kitsAPI{kitService}

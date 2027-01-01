@@ -11,7 +11,9 @@
   import LooseTags from './LooseTags.svelte'
 
   // form comes from formFor, and save gets the kit when the button is clicked.
-  let { form, buttonText, save } = $props()
+  // locked has tags that are shown but can't be changed. above and message are
+  // shown above the fields, and between the fields and the tags.
+  let { form, buttonText, save, locked = [], above, message } = $props()
 
   let producers = $state([])
   let tags = $state()
@@ -22,14 +24,22 @@
     { title: 'Type', names: tags?.type.map((tag) => tag.name) ?? [] },
     { title: 'Setting', names: tags?.setting.map((tag) => tag.name) ?? [] },
   ])
-  const grouped = $derived(form.tags.filter((tag) => groups.some((group) => group.names.includes(tag))))
-  const loose = $derived(form.tags.filter((tag) => !grouped.includes(tag)))
+  const loose = $derived(form.tags.filter((tag) => !isGrouped(tag) && !locked.includes(tag)))
+  const lockedLoose = $derived(locked.filter((tag) => !isGrouped(tag)))
 
   onMount(load)
 
   async function load() {
     producers = await api('GET', 'producers')
     tags = await api('GET', 'tags')
+  }
+
+  function isGrouped(tag) {
+    return groups.some((group) => group.names.includes(tag))
+  }
+
+  function setLoose(names) {
+    form.tags = [...form.tags.filter((tag) => !loose.includes(tag)), ...names]
   }
 
   function toggle(tag) {
@@ -50,7 +60,13 @@
   }
 </script>
 
+{#snippet lockedTag(tag)}
+  <span class="tag locked" title="Already on the kit">{tag} <span class="lock">🔒</span></span>
+{/snippet}
+
 <fieldset disabled={form.saving}>
+  {@render above?.()}
+
   <label>
     Producer
     <input bind:value={form.producer} list="producers" autocomplete="off">
@@ -72,6 +88,8 @@
     <input bind:value={form.name} autocomplete="off">
   </label>
 
+  {@render message?.()}
+
   {#if !ready}
     <p class="quiet">Fill in producer and name to go on to tags.</p>
   {:else if tags}
@@ -79,21 +97,31 @@
       <h3>{group.title}</h3>
       <div class="tags">
         {#each group.names as tag (tag)}
-          <button
-            class={['tag', { selected: form.tags.includes(tag) }]}
-            aria-pressed={form.tags.includes(tag)}
-            onclick={() => toggle(tag)}
-          >
-            {tag}
-          </button>
+          {#if locked.includes(tag)}
+            {@render lockedTag(tag)}
+          {:else}
+            <button
+              class={['tag', { selected: form.tags.includes(tag) }]}
+              aria-pressed={form.tags.includes(tag)}
+              onclick={() => toggle(tag)}
+            >
+              {tag}
+            </button>
+          {/if}
         {/each}
       </div>
     {/each}
     <h3>Loose</h3>
+    {#if lockedLoose.length > 0}
+      <div class="tags above-loose">
+        {#each lockedLoose as tag (tag)}{@render lockedTag(tag)}{/each}
+      </div>
+    {/if}
     <LooseTags
-      bind:chosen={() => loose, (names) => (form.tags = [...grouped, ...names])}
+      bind:chosen={() => loose, setLoose}
       bind:typed={form.typedTag}
       known={tags.loose}
+      {locked}
     />
   {/if}
 
@@ -141,6 +169,10 @@
     gap: 6px;
   }
 
+  .above-loose {
+    margin-bottom: 6px;
+  }
+
   .tag {
     max-width: 100%;
     padding: 3px 9px;
@@ -150,7 +182,7 @@
     overflow-wrap: anywhere;
   }
 
-  .tag:hover {
+  button.tag:hover {
     background: var(--hover);
   }
 
@@ -158,6 +190,16 @@
     border-color: var(--selected);
     background: var(--selected);
     color: var(--selected-text);
+  }
+
+  .tag.locked {
+    border-color: var(--quiet);
+    background: var(--hover);
+  }
+
+  /* Without its own colour, as amber is for warnings. */
+  .lock {
+    filter: grayscale(1);
   }
 
   .save {

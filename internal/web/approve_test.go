@@ -182,7 +182,6 @@ func TestApprovingIsRefusedBeforeTheZipIsRead(t *testing.T) {
 		{"0", `{"name": "ardanna"}`, 400, "A kit needs a producer and a name"},
 		{"1", `{"name": "ardanna"}`, 400, "A kit needs a producer and a name"},
 		{"1", `{"producer": "loot studios", "name": "bugs"}`, 404, "This Inbox item or its picture is gone"},
-		{"0", `{"producer": "loot studios", "name": "bugs"}`, 409, "loot studios already has a kit named bugs"},
 		{"0", `{"producer": "loot studios", "name": "dragon"}`, 409,
 			"The folder loot studios/dragon already exists in the library"},
 		{"0", `{"producer": "loot studios", "collection": "bugs", "name": "beetle"}`, 409,
@@ -194,21 +193,18 @@ func TestApprovingIsRefusedBeforeTheZipIsRead(t *testing.T) {
 	}
 }
 
-func TestKitThatExistsIsRefused(t *testing.T) {
+func TestSameNameInAnotherCollectionIsAnotherKit(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
 	addZip(t, drive, "a.zip", files{"body.stl": "first"})
-	wantApproved(t, url, `{"producer": "Ærlig Studios", "collection": "Bugs", "name": "Ardanna"}`)
+	wantApproved(t, url, `{"producer": "Loot Studios", "collection": "Bugs", "name": "Ardanna"}`)
 	addZip(t, drive, "a.zip", files{"body.stl": "second"})
-	before := readFiles(t, drive)
 
-	status, body := approve(t, url, `{"producer": "ærlig studios", "collection": "BUGS", "name": "ardanna"}`)
+	wantApproved(t, url, ardanna)
 
-	wantRefused(t, status, body, 409, "ærlig studios already has a kit named ardanna")
-	wantUnchanged(t, drive, before)
-
-	// The same name in another collection is another kit.
-	wantApproved(t, url, `{"producer": "Ærlig Studios", "name": "Ardanna"}`)
+	wantFiles(t, filepath.Join(drive, "library"), files{
+		"loot studios/bugs/ardanna/body.stl": "first", "loot studios/ardanna/body.stl": "second",
+	})
 }
 
 func TestFolderThatIsTakenIsRefused(t *testing.T) {

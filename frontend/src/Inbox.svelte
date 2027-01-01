@@ -6,13 +6,22 @@
 
 <script>
   import { api } from './api.js'
+  import { madeBy } from './Gallery.svelte'
   import KitForm, { formFor } from './KitForm.svelte'
+  import KitPicker from './KitPicker.svelte'
 
   let { items, reload } = $props()
 
   let openId = $state()
+  let picking = $state(false)
+  let newest = 0
 
   const open = $derived(items.find((item) => item.id === openId))
+  const form = $derived(forms[openId])
+  // Whether the fields are still those of a picked kit, and not changed by hand.
+  const isPicked = $derived(
+    form?.picked && ['producer', 'collection', 'name'].every((field) => form[field] === form.picked[field]),
+  )
 
   // The first item is opened when the page is entered and when the open one is
   // gone. Otherwise the open item stays open, also when new ones appear above it.
@@ -22,9 +31,40 @@
     else openId = undefined
   })
 
+  // Runs when an item is opened, and again when its producer, collection or name changes.
+  $effect(() => {
+    if (form) loadMatch()
+  })
+
   function openItem(item) {
     forms[item.id] ??= formFor({ producer: '', collection: '', name: item.name, tags: [] })
     openId = item.id
+  }
+
+  // Fills in form.match, the kit that the item's files would be added to.
+  async function loadMatch() {
+    const asked = form // another item can be open when the answer comes
+    const { producer, collection, name } = asked
+    const request = ++newest
+    const isReady = producer.trim() && name.trim()
+    const answer = isReady && (await api('GET', `inbox/match?${new URLSearchParams({ producer, collection, name })}`))
+    // While typing, an older answer can come last. It is not used.
+    if (request === newest) asked.match = answer?.kit
+  }
+
+  // From here it works as if the kit's producer, collection and name were typed.
+  function pick({ producer, collection, name }) {
+    // A second pick in a row keeps what was there before the first.
+    if (!isPicked) {
+      form.fieldsBeforePick = { producer: form.producer, collection: form.collection, name: form.name }
+    }
+    form.picked = { producer, collection, name }
+    Object.assign(form, form.picked)
+  }
+
+  function undoPick() {
+    Object.assign(form, form.fieldsBeforePick)
+    form.picked = undefined
   }
 
   // The form is removed after the item is, because an item dropped later with
@@ -33,6 +73,7 @@
     await api('POST', `inbox/${id}/approve`, kit)
     await reload()
     delete forms[id]
+    if (form) loadMatch() // the open item can have the name of the kit that was just made
   }
 </script>
 
@@ -68,16 +109,33 @@
       {:else}
         <div class="no-picture">No picture</div>
       {/if}
-      <p class="quiet">{open.file}</p>
+      <p class="quiet file">{open.file}</p>
     </div>
     {#key open.id}
       <KitForm
-        form={forms[open.id]}
-        buttonText={forms[open.id].saving ? 'Ingesting…' : 'Approve'}
+        {form}
+        buttonText={form.saving ? 'Ingesting…' : 'Approve'}
         save={(kit) => approve(open.id, kit)}
-      />
+        locked={form.match?.tags}
+      >
+        {#snippet above()}
+          <button class="pick" onclick={() => (picking = true)}>Add to existing kit…</button>
+        {/snippet}
+        {#snippet message()}
+          {#if form.match}
+            <p class="message" role="status">
+              The files will be added to <b>{form.match.name}</b> ({madeBy(form.match)}).
+              {#if isPicked}<button onclick={undoPick}>Undo</button>{/if}
+            </p>
+          {/if}
+        {/snippet}
+      </KitForm>
     {/key}
   </section>
+{/if}
+
+{#if picking}
+  <KitPicker onpick={pick} onclose={() => (picking = false)} />
 {/if}
 
 <style>
@@ -105,7 +163,7 @@
     padding: 14px;
   }
 
-  button {
+  .list button {
     display: flex;
     align-items: center;
     gap: 13px;
@@ -116,12 +174,12 @@
     text-align: left;
   }
 
-  button:hover,
-  button.selected {
+  .list button:hover,
+  .list button.selected {
     background: var(--hover);
   }
 
-  button.selected {
+  .list button.selected {
     box-shadow: inset 4px 0 var(--selected);
   }
 
@@ -182,7 +240,35 @@
     color: var(--quiet);
   }
 
-  .open p {
+  .pick {
+    margin-bottom: 16px;
+    padding: 0.45em 0.95em;
+    border: 1px solid var(--border);
+    border-radius: var(--corner);
+    background: none;
+    font-weight: 500;
+  }
+
+  .pick:hover {
+    background: var(--hover);
+  }
+
+  .message {
+    margin: 0 0 14px;
+    padding: 9px 12px;
+    border-left: 4px solid var(--selected);
+    background: var(--panel);
+    overflow-wrap: anywhere;
+  }
+
+  .message button {
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    text-decoration: underline;
+  }
+
+  .file {
     margin: 8px 0 0;
     overflow-wrap: anywhere;
   }
