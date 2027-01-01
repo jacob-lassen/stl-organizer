@@ -6,7 +6,7 @@
 
 <script>
   import { api } from './api.js'
-  import KitForm from './KitForm.svelte'
+  import KitForm, { formFor } from './KitForm.svelte'
 
   let { items, reload } = $props()
 
@@ -23,14 +23,7 @@
   })
 
   function openItem(item) {
-    forms[item.id] ??= {
-      producer: '',
-      collection: '',
-      name: item.name,
-      tags: [],
-      typedTag: '',
-      saving: false,
-    }
+    forms[item.id] ??= formFor({ producer: '', collection: '', name: item.name, tags: [] })
     openId = item.id
   }
 
@@ -80,7 +73,7 @@
     {#key open.id}
       <KitForm
         form={forms[open.id]}
-        button={forms[open.id].saving ? 'Ingesting…' : 'Approve'}
+        buttonText={forms[open.id].saving ? 'Ingesting…' : 'Approve'}
         save={(kit) => approve(open.id, kit)}
       />
     {/key}

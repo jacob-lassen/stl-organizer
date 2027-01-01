@@ -32,6 +32,18 @@ type kitDetail struct {
 	Pictures []string `json:"pictures"`
 }
 
+// kitFields are the fields of a kit that a user fills in.
+type kitFields struct {
+	Name       string   `json:"name"`
+	Producer   string   `json:"producer"`
+	Collection string   `json:"collection"`
+	Tags       []string `json:"tags"`
+}
+
+func (f kitFields) toKit() kits.Kit {
+	return kits.Kit{Name: f.Name, Producer: f.Producer, Collection: f.Collection, Tags: f.Tags}
+}
+
 func (api kitsAPI) list(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	found, err := api.kits.Find(query.Get("search"), query["tag"])
@@ -73,17 +85,12 @@ func (api kitsAPI) edit(w http.ResponseWriter, r *http.Request) {
 	}
 	// Decode only replaces the fields that are in the request, so the others
 	// stay as they are.
-	changed := withPictures(found).kit
-	if err := json.NewDecoder(r.Body).Decode(&changed); err != nil {
+	fields := kitFields{found.Name, found.Producer, found.Collection, found.Tags}
+	if err := json.NewDecoder(r.Body).Decode(&fields); err != nil {
 		writeError(w, errNotJSON)
 		return
 	}
-	edited, err := api.kits.Edit(id, kits.Kit{
-		Name:       changed.Name,
-		Producer:   changed.Producer,
-		Collection: changed.Collection,
-		Tags:       changed.Tags,
-	})
+	edited, err := api.kits.Edit(id, fields.toKit())
 	if err != nil {
 		writeError(w, err)
 		return

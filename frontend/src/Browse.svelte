@@ -1,7 +1,7 @@
 <script>
   import { onMount, tick } from 'svelte'
   import { api } from './api.js'
-  import KitForm from './KitForm.svelte'
+  import KitForm, { formFor } from './KitForm.svelte'
   import TagColumn from './TagColumn.svelte'
 
   let kits = $state([])
@@ -38,9 +38,8 @@
   }
 
   function show(kit) {
-    const { producer, collection, name, tags } = kit
     open = kit
-    form = { producer, collection, name, tags, typedTag: '', saving: false }
+    form = formFor(kit)
   }
 
   async function save(id, changes) {
@@ -112,7 +111,7 @@
         <div class="picture">No picture</div>
       {/each}
       <div class="edit">
-        <KitForm {form} button="Save" save={(changes) => save(open.id, changes)} />
+        <KitForm {form} buttonText="Save" save={(changes) => save(open.id, changes)} />
       </div>
     </aside>
   {/key}

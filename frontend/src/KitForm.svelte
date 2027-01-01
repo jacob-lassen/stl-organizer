@@ -1,11 +1,17 @@
+<script module>
+  // Returns the form for a kit, with what is filled in from the start.
+  export function formFor({ producer, collection, name, tags }) {
+    return { producer, collection, name, tags, typedTag: '', saving: false }
+  }
+</script>
+
 <script>
   import { onMount } from 'svelte'
   import { api } from './api.js'
   import LooseTags from './LooseTags.svelte'
 
-  // form is what is filled in, button the text on the button, and save gets the
-  // kit when it is clicked.
-  let { form, button, save } = $props()
+  // form comes from formFor, and save gets the kit when the button is clicked.
+  let { form, buttonText, save } = $props()
 
   let producers = $state([])
   let tags = $state()
@@ -93,7 +99,7 @@
 
   <!-- Without preventDefault the loose tags lose focus, their list closes, and the button moves before the click. -->
   <button class="save" disabled={!ready} onmousedown={(event) => event.preventDefault()} onclick={submit}>
-    {button}
+    {buttonText}
   </button>
 </fieldset>
 

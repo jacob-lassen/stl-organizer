@@ -119,8 +119,7 @@ func (s *Service) Edit(id int64, changed Kit) (Kit, error) {
 		return kit, err
 	}
 	isMoved := !kit.isSameAs(changed)
-	// Get leaves out Thumbnail and Ingested. They are filled in from kit.json.
-	if err := disk.ReadJSON(filepath.Join(kit.folder, "kit.json"), &kit); err != nil {
+	if err := s.repository.fillFromFile(&kit); err != nil {
 		return kit, err
 	}
 	kit.Name, kit.Producer, kit.Collection, kit.Tags = changed.Name, changed.Producer, changed.Collection, changed.Tags
@@ -129,9 +128,6 @@ func (s *Service) Edit(id int64, changed Kit) (Kit, error) {
 		if kit.folder, err = s.move(kit); err != nil {
 			return kit, err
 		}
-	}
-	if err := disk.WriteJSON(filepath.Join(kit.folder, "kit.json"), kit); err != nil {
-		return kit, err
 	}
 	if err := s.repository.update(kit); err != nil {
 		return kit, err
@@ -142,7 +138,7 @@ func (s *Service) Edit(id int64, changed Kit) (Kit, error) {
 // move moves a kit's folder to where its name, producer and collection say, and
 // returns its new path. It is refused if the kit exists or the folder is taken.
 func (s *Service) move(kit Kit) (string, error) {
-	if err := s.checkNames(kit); err != nil {
+	if err := s.checkNotTaken(kit); err != nil {
 		return "", err
 	}
 	target := filepath.Join(s.library, folderOf(kit))
@@ -159,14 +155,14 @@ func (s *Service) move(kit Kit) (string, error) {
 
 // CheckIsNew refuses a kit that exists, or whose folder is taken.
 func (s *Service) CheckIsNew(kit Kit) error {
-	if err := s.checkNames(kit); err != nil {
+	if err := s.checkNotTaken(kit); err != nil {
 		return err
 	}
 	return s.checkFolder(kit)
 }
 
-// checkNames refuses a kit if one has its producer, collection and name.
-func (s *Service) checkNames(kit Kit) error {
+// checkNotTaken refuses a kit if one has its producer, collection and name.
+func (s *Service) checkNotTaken(kit Kit) error {
 	existing, err := s.repository.all()
 	if err != nil {
 		return err

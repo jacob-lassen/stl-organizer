@@ -136,8 +136,16 @@ func addTags(tx *sql.Tx, kit Kit) error {
 	return nil
 }
 
-// update changes a kit that is in the database.
+// fillFromFile fills in what get leaves out, Thumbnail and Ingested, from kit.json.
+func (r repository) fillFromFile(kit *Kit) error {
+	return disk.ReadJSON(filepath.Join(kit.folder, "kit.json"), kit)
+}
+
+// update saves a changed kit in its kit.json, and then in the database.
 func (r repository) update(kit Kit) error {
+	if err := disk.WriteJSON(filepath.Join(kit.folder, "kit.json"), kit); err != nil {
+		return err
+	}
 	tx, err := r.db.Begin()
 	if err != nil {
 		return err

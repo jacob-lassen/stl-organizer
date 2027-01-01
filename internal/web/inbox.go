@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"github.com/jacob-lassen/stl-organizer/internal/domain/ingest"
-	"github.com/jacob-lassen/stl-organizer/internal/domain/kits"
 )
 
 type inboxAPI struct {
@@ -77,22 +76,12 @@ func (api inboxAPI) approve(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	var kit struct {
-		Name       string   `json:"name"`
-		Producer   string   `json:"producer"`
-		Collection string   `json:"collection"`
-		Tags       []string `json:"tags"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&kit); err != nil {
+	var fields kitFields
+	if err := json.NewDecoder(r.Body).Decode(&fields); err != nil {
 		writeError(w, errNotJSON)
 		return
 	}
-	approved, err := api.ingest.Approve(id, kits.Kit{
-		Name:       kit.Name,
-		Producer:   kit.Producer,
-		Collection: kit.Collection,
-		Tags:       kit.Tags,
-	})
+	approved, err := api.ingest.Approve(id, fields.toKit())
 	if err != nil {
 		writeError(w, err)
 		return
