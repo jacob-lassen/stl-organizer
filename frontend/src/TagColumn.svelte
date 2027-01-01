@@ -1,21 +1,12 @@
 <script>
-  import { onMount } from 'svelte'
-  import { api } from './api.js'
-
-  // kits are the kits shown, and chosen the names of the chosen tags.
-  let { kits, chosen = $bindable() } = $props()
-
-  let tags = $state({ type: [], setting: [], loose: [] })
+  // kits are the kits shown, tags is every tag, and chosen the names of the chosen tags.
+  let { kits, tags, chosen = $bindable() } = $props()
 
   const sections = $derived([
     { title: 'Type', tags: shown(tags.type) },
     { title: 'Setting', tags: shown(tags.setting) },
     { title: 'Loose', tags: shown(tags.loose).sort((a, b) => a.name.localeCompare(b.name)) },
   ])
-
-  onMount(async () => {
-    tags = await api('GET', 'tags')
-  })
 
   // Returns the tags on the shown kits, with the number of those kits. A chosen tag
   // stays also when none of them has it, so it can be clicked again to undo it.
