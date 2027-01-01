@@ -18,6 +18,10 @@
 
   const open = $derived(items.find((item) => item.id === openId))
   const form = $derived(forms[openId])
+  // Whether the fields are still those of a picked kit, and not changed by hand.
+  const isPicked = $derived(
+    form?.picked && ['producer', 'collection', 'name'].every((field) => form[field] === form.picked[field]),
+  )
 
   // The first item is opened when the page is entered and when the open one is
   // gone. Otherwise the open item stays open, also when new ones appear above it.
@@ -51,15 +55,16 @@
   // From here it works as if the kit's producer, collection and name were typed.
   function pick({ producer, collection, name }) {
     // A second pick in a row keeps what was there before the first.
-    if (!form.match || !form.before) {
-      form.before = { producer: form.producer, collection: form.collection, name: form.name }
+    if (!isPicked) {
+      form.fieldsBeforePick = { producer: form.producer, collection: form.collection, name: form.name }
     }
-    Object.assign(form, { producer, collection, name })
+    form.picked = { producer, collection, name }
+    Object.assign(form, form.picked)
   }
 
   function undoPick() {
-    Object.assign(form, form.before)
-    form.before = undefined
+    Object.assign(form, form.fieldsBeforePick)
+    form.picked = undefined
   }
 
   // The form is removed after the item is, because an item dropped later with
@@ -120,7 +125,7 @@
           {#if form.match}
             <p class="message" role="status">
               The files will be added to <b>{form.match.name}</b> ({madeBy(form.match)}).
-              {#if form.before}<button onclick={undoPick}>Undo</button>{/if}
+              {#if isPicked}<button onclick={undoPick}>Undo</button>{/if}
             </p>
           {/if}
         {/snippet}
