@@ -32,13 +32,14 @@ type kitDetail struct {
 }
 
 func (api kitsAPI) list(w http.ResponseWriter, r *http.Request) {
-	all, err := api.kits.All()
+	query := r.URL.Query()
+	found, err := api.kits.Find(query.Get("search"), query["tag"])
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	result := []kit{}
-	for _, k := range all {
+	for _, k := range found {
 		result = append(result, withPictures(k).kit)
 	}
 	writeJSON(w, http.StatusOK, result)

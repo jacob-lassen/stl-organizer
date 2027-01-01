@@ -158,3 +158,84 @@ func TestKitThatIsGoneIsNotFound(t *testing.T) {
 		wantRefused(t, status, body, 404, "This kit or its picture is gone")
 	}
 }
+
+// addKitsToFind fills the library with kits that differ in what you can find
+// them by. Only the branches have no Setting tag.
+func addKitsToFind(t *testing.T, drive string) {
+	t.Helper()
+
+	for folder, kitJSON := range map[string]string{
+		"a": `{"name": "marsh dragon", "producer": "sample forge", "collection": "deep marsh", "tags": ["miniature", "fantasy"]}`,
+		"b": `{"name": "ruined chapel", "producer": "sample forge", "tags": ["terrain", "fantasy", "forest"]}`,
+		"c": `{"name": "riot walker", "producer": "test range", "tags": ["miniature", "sci-fi", "forest"]}`,
+		"d": `{"name": "branches", "producer": "test range", "tags": ["bits", "forest"]}`,
+	} {
+		addKit(t, drive, folder, kitJSON)
+	}
+}
+
+// wantFound checks the names of the kits in the gallery for a query such as
+// search=dragon&tag=fantasy.
+func wantFound(t *testing.T, url, query string, want ...string) {
+	t.Helper()
+
+	_, body := call(t, "GET", url+"/api/kits?"+query, "")
+	var kits []struct{ Name string }
+	if err := json.Unmarshal([]byte(body), &kits); err != nil {
+		t.Fatalf("%v in %q", err, body)
+	}
+	var got []string
+	for _, kit := range kits {
+		got = append(got, kit.Name)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("%s finds %q, want %q", query, got, want)
+	}
+}
+
+func TestSearchFindsKitsWithEveryWord(t *testing.T) {
+	drive := t.TempDir()
+	addKitsToFind(t, drive)
+	url := startApp(t, drive)
+
+	wantFound(t, url, "search=drag", "marsh dragon")                   // part of the name
+	wantFound(t, url, "search=forge", "marsh dragon", "ruined chapel") // producer
+	wantFound(t, url, "search=deep", "marsh dragon")                   // collection
+	wantFound(t, url, "search=sci-fi", "riot walker")                  // tag
+	wantFound(t, url, "search=DRAGON", "marsh dragon")                 // upper case
+	wantFound(t, url, "search=+forest++sample+", "ruined chapel")      // words from different places
+	wantFound(t, url, "search=dragon+chapel")                          // each in another kit
+	wantFound(t, url, "search=+", "branches", "marsh dragon", "riot walker", "ruined chapel")
+}
+
+func TestTagsFindKitsWithAllOfThem(t *testing.T) {
+	drive := t.TempDir()
+	addKitsToFind(t, drive)
+	url := startApp(t, drive)
+
+	wantFound(t, url, "tag=miniature", "marsh dragon", "riot walker")
+	wantFound(t, url, "tag=miniature&tag=forest", "riot walker")
+	wantFound(t, url, "tag=miniature&tag=terrain")
+	wantFound(t, url, "tag=mini") // only whole tags
+}
+
+func TestKitWithoutASettingFitsEverySetting(t *testing.T) {
+	drive := t.TempDir()
+	addKitsToFind(t, drive)
+	url := startApp(t, drive)
+
+	wantFound(t, url, "tag=fantasy&tag=forest", "branches", "ruined chapel")
+	wantFound(t, url, "tag=sci-fi", "branches", "riot walker")
+	wantFound(t, url, "tag=fantasy&tag=sci-fi", "branches")
+	wantFound(t, url, "tag=fantasy&tag=miniature", "marsh dragon") // the branches are not a miniature
+}
+
+func TestSearchAndTagsWorkTogether(t *testing.T) {
+	drive := t.TempDir()
+	addKitsToFind(t, drive)
+	url := startApp(t, drive)
+
+	wantFound(t, url, "search=sample&tag=forest", "ruined chapel")
+	wantFound(t, url, "search=test&tag=fantasy&tag=forest", "branches")
+	wantFound(t, url, "search=dragon&tag=terrain")
+}

@@ -1,13 +1,32 @@
 <script>
-  import { onMount, tick } from 'svelte'
+  import { tick } from 'svelte'
   import { api } from './api.js'
+  import TagColumn from './TagColumn.svelte'
 
   let kits = $state([])
+  let search = $state('')
+  let chosen = $state([])
   let open = $state()
+  let newest = 0
 
-  onMount(async () => {
-    kits = await api('GET', 'kits')
+  const narrowed = $derived(search !== '' || chosen.length > 0)
+
+  // Runs at the start, and again when search or chosen changes.
+  $effect(() => {
+    load(new URLSearchParams([['search', search], ...chosen.map((tag) => ['tag', tag])]))
   })
+
+  async function load(query) {
+    const request = ++newest
+    const found = await api('GET', `kits?${query}`)
+    // While typing, an older answer can come last. It is not used.
+    if (request === newest) kits = found
+  }
+
+  function clear() {
+    search = ''
+    chosen = []
+  }
 
   async function openKit(id, button) {
     open = await api('GET', `kits/${id}`)
@@ -21,20 +40,38 @@
   {kit.producer}{#if kit.collection}{' / '}{kit.collection}{/if}
 {/snippet}
 
-<section class="gallery">
-  {#each kits as kit (kit.id)}
-    <button
-      class={{ kit: true, selected: kit.id === open?.id }}
-      aria-current={kit.id === open?.id ? 'true' : undefined}
-      onclick={(event) => openKit(kit.id, event.currentTarget)}
+<TagColumn {kits} bind:chosen />
+
+<section>
+  <div class="search">
+    <input
+      type="search"
+      bind:value={search}
+      aria-label="Search"
+      placeholder="Search name, producer, collection or tag"
     >
-      <span class="picture">
-        {#if kit.thumbnail}<img src={kit.thumbnail} alt="" loading="lazy">{:else}No picture{/if}
-      </span>
-      <strong>{kit.name}</strong>
-      <span class="quiet">{@render madeBy(kit)}</span>
-    </button>
-  {/each}
+    {#if narrowed}
+      <button onclick={clear}>Clear</button>
+    {/if}
+  </div>
+  {#if narrowed && kits.length === 0}
+    <div class="quiet">No kits match.</div>
+  {/if}
+  <div class="gallery">
+    {#each kits as kit (kit.id)}
+      <button
+        class={{ kit: true, selected: kit.id === open?.id }}
+        aria-current={kit.id === open?.id ? 'true' : undefined}
+        onclick={(event) => openKit(kit.id, event.currentTarget)}
+      >
+        <span class="picture">
+          {#if kit.thumbnail}<img src={kit.thumbnail} alt="" loading="lazy">{:else}No picture{/if}
+        </span>
+        <strong>{kit.name}</strong>
+        <span class="quiet">{@render madeBy(kit)}</span>
+      </button>
+    {/each}
+  </div>
 </section>
 
 {#if open}
@@ -66,15 +103,29 @@
     font-size: 0.87em;
   }
 
-  .gallery {
+  section {
     flex: 1;
     min-width: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    align-content: start;
-    gap: 18px 10px;
     padding: 22px;
     overflow: auto;
+  }
+
+  .search {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+
+  .search input {
+    flex: 1;
+    min-width: 0;
+    max-width: 440px;
+  }
+
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 18px 10px;
   }
 
   /* A button puts its contents halfway down, but a grid can put them at the top. */
@@ -137,6 +188,7 @@
     margin-bottom: 12px;
   }
 
+  .search button,
   .actions button {
     padding: 0.45em 0.95em;
     border: 1px solid var(--border);
@@ -145,6 +197,7 @@
     font-weight: 500;
   }
 
+  .search button:hover,
   .actions button:hover {
     background: var(--hover);
   }

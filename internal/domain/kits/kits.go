@@ -151,12 +151,6 @@ func folderOf(kit Kit) string {
 	return path.Join(names...)
 }
 
-// All returns every kit in the library, sorted by name. The kits are without
-// Thumbnail and Ingested, so saving one to kit.json would lose those.
-func (s *Service) All() ([]Kit, error) {
-	return s.repository.all()
-}
-
 // Get returns one kit. It is without Thumbnail and Ingested, so saving it to
 // kit.json would lose those.
 func (s *Service) Get(id int64) (Kit, error) {
