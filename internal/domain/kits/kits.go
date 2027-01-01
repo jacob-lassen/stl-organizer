@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -97,14 +98,55 @@ func Clean(kit Kit) (Kit, error) {
 }
 
 // Add copies files from inside a zip or folder to a new kit's folder, and saves
-// the kit. The kit must have passed Clean and CheckIsNew. files has the path of
-// each file, and its path in the kit's folder.
+// the kit. The kit must have passed Clean and CheckFolder, and Match must have found
+// none. files has the path of each file, and its path in the kit's folder.
 func (s *Service) Add(kit Kit, zipOrFolder string, files map[string]string) (Kit, error) {
 	kit.folder = filepath.Join(s.library, folderOf(kit))
+	kit.addPictures(files)
 	if err := s.repository.writeFiles(kit, zipOrFolder, files); err != nil {
 		return kit, err
 	}
 	return kit, s.index(&kit)
+}
+
+// AddTo copies files from inside a zip or folder to the folder of a kit that
+// exists, and adds the tags and Ingested of added to it. files is the same as for
+// Add. A file that is already in the kit is skipped.
+func (s *Service) AddTo(kit, added Kit, zipOrFolder string, files map[string]string) (Kit, error) {
+	if err := s.repository.fillFromFile(&kit); err != nil {
+		return kit, err
+	}
+	files, err := s.repository.besideExisting(kit.folder, zipOrFolder, files)
+	if err != nil {
+		return kit, err
+	}
+	kit.Tags = tags.CleanAll(append(kit.Tags, added.Tags...))
+	kit.Ingested = append(kit.Ingested, added.Ingested...)
+	kit.addPictures(files)
+	if err := s.repository.writeFiles(kit, zipOrFolder, files); err != nil {
+		return kit, err
+	}
+	if err := s.repository.update(kit); err != nil {
+		return kit, err
+	}
+	return kit, s.tags.AddMissing(kit.Tags)
+}
+
+// addPictures adds the pictures in files, which has paths as for Add. The kit
+// keeps its thumbnail. If it has none, its first picture becomes it.
+func (k *Kit) addPictures(files map[string]string) {
+	for _, file := range slices.Sorted(maps.Values(files)) {
+		if IsPicture(file) {
+			k.Pictures = append(k.Pictures, file)
+		}
+	}
+	if len(k.Pictures) == 0 {
+		return
+	}
+	slices.Sort(k.Pictures[1:]) // the order they have after a restart
+	if k.Thumbnail == "" {
+		k.Thumbnail = k.Pictures[0]
+	}
 }
 
 // Edit gives a kit the name, producer, collection and tags of changed. The kit's
@@ -129,6 +171,9 @@ func (s *Service) Edit(id int64, changed Kit) (Kit, error) {
 			return kit, err
 		}
 	}
+	if err := s.repository.saveFile(kit); err != nil {
+		return kit, err
+	}
 	if err := s.repository.update(kit); err != nil {
 		return kit, err
 	}
@@ -147,18 +192,10 @@ func (s *Service) move(kit Kit) (string, error) {
 	if disk.IsSame(target, kit.folder) {
 		return kit.folder, nil
 	}
-	if err := s.checkFolder(kit); err != nil {
+	if err := s.CheckFolder(kit); err != nil {
 		return "", err
 	}
 	return target, disk.MoveTo(target, kit.folder)
-}
-
-// CheckIsNew refuses a kit that exists, or whose folder is taken.
-func (s *Service) CheckIsNew(kit Kit) error {
-	if err := s.checkNotTaken(kit); err != nil {
-		return err
-	}
-	return s.checkFolder(kit)
 }
 
 // checkNotTaken refuses a kit if one has its producer, collection and name.
@@ -173,9 +210,9 @@ func (s *Service) checkNotTaken(kit Kit) error {
 	return nil
 }
 
-// checkFolder refuses a kit whose folder exists, or would be inside another kit.
+// CheckFolder refuses a kit whose folder exists, or would be inside another kit.
 // Inside the folder it has now is fine, as that one moves away.
-func (s *Service) checkFolder(kit Kit) error {
+func (s *Service) CheckFolder(kit Kit) error {
 	folder := folderOf(kit)
 	if disk.Exists(filepath.Join(s.library, folder)) {
 		return fmt.Errorf("The folder %s %w", folder, ErrFolderExists)

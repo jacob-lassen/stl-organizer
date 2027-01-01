@@ -2,6 +2,7 @@ package disk
 
 import (
 	"archive/zip"
+	"bytes"
 	"io"
 	"io/fs"
 	"os"
@@ -112,6 +113,17 @@ func ReadFile(zipOrFolder, file string) ([]byte, error) {
 		return os.ReadFile(filepath.Join(zipOrFolder, file))
 	}
 	return readFromZip(zipOrFolder, file)
+}
+
+// HasContentsOf tells whether the file at path has the same contents as a file
+// from inside a zip or folder. file is a path from ListFiles.
+func HasContentsOf(path, zipOrFolder, file string) (bool, error) {
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		return false, err
+	}
+	other, err := ReadFile(zipOrFolder, file)
+	return bytes.Equal(contents, other), err
 }
 
 // readFromZip goes through the zip's own list instead of using archive.Open,

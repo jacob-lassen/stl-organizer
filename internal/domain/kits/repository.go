@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -81,8 +83,8 @@ func picturesIn(folder, thumbnail string) ([]string, error) {
 	return pictures, err
 }
 
-// writeFiles fills a new kit's folder. If it fails, everything it wrote is
-// deleted again.
+// writeFiles puts files in a kit's folder, and saves its kit.json. If it fails,
+// every file it wrote is deleted again.
 func (r repository) writeFiles(kit Kit, zipOrFolder string, files map[string]string) error {
 	targets := map[string]string{}
 	for file, pathInKit := range files {
@@ -90,13 +92,48 @@ func (r repository) writeFiles(kit Kit, zipOrFolder string, files map[string]str
 	}
 	var newFiles disk.NewFiles
 	err := newFiles.Copy(zipOrFolder, targets)
-	if err == nil {
+	isNew := kit.ID == 0
+	if err == nil && isNew {
 		err = newFiles.WriteJSON(filepath.Join(kit.folder, "kit.json"), kit)
+	} else if err == nil {
+		err = r.saveFile(kit)
 	}
 	if err != nil {
 		newFiles.Delete()
 	}
 	return err
+}
+
+// besideExisting returns the files to write to a folder that has files already. A
+// file that is there with the same contents is left out. If the one there has
+// other contents, the new file gets a number, such as body (2).stl.
+func (r repository) besideExisting(folder, zipOrFolder string, files map[string]string) (map[string]string, error) {
+	pathsInKit := slices.Collect(maps.Values(files))
+	result := map[string]string{}
+	for file, pathInKit := range files {
+		target, isThere := pathInKit, false
+		for n := 2; !isThere && disk.Exists(filepath.Join(folder, target)); n++ {
+			var err error
+			isThere, err = disk.HasContentsOf(filepath.Join(folder, target), zipOrFolder, file)
+			if err != nil {
+				return nil, err
+			}
+			target = withNumber(pathInKit, n)
+			for slices.Contains(pathsInKit, target) { // another new file has this name
+				n++
+				target = withNumber(pathInKit, n)
+			}
+		}
+		if !isThere {
+			result[file] = target
+		}
+	}
+	return result, nil
+}
+
+func withNumber(file string, n int) string {
+	extension := path.Ext(file)
+	return fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(file, extension), n, extension)
 }
 
 // add puts kits in the database and gives them their id.
@@ -138,12 +175,21 @@ func addTags(tx *sql.Tx, kit Kit) error {
 
 // fillFromFile fills in what get leaves out, Thumbnail and Ingested, from kit.json.
 func (r repository) fillFromFile(kit *Kit) error {
-	return disk.ReadJSON(filepath.Join(kit.folder, "kit.json"), kit)
+	var saved Kit
+	err := disk.ReadJSON(filepath.Join(kit.folder, "kit.json"), &saved)
+	kit.Thumbnail, kit.Ingested = saved.Thumbnail, saved.Ingested
+	return err
 }
 
-// update saves a changed kit in its kit.json, and then in the database.
+// saveFile replaces the kit.json of a kit that exists.
+func (r repository) saveFile(kit Kit) error {
+	return disk.WriteJSON(filepath.Join(kit.folder, "kit.json"), kit)
+}
+
+// update saves a changed kit in the database.
 func (r repository) update(kit Kit) error {
-	if err := disk.WriteJSON(filepath.Join(kit.folder, "kit.json"), kit); err != nil {
+	pictures, err := json.Marshal(kit.Pictures)
+	if err != nil {
 		return err
 	}
 	tx, err := r.db.Begin()
@@ -152,8 +198,8 @@ func (r repository) update(kit Kit) error {
 	}
 	defer tx.Rollback() // does nothing after a commit
 
-	_, err = tx.Exec(`UPDATE kits SET name = ?, producer = ?, collection = ?, folder = ? WHERE id = ?`,
-		kit.Name, kit.Producer, kit.Collection, kit.folder, kit.ID)
+	_, err = tx.Exec(`UPDATE kits SET name = ?, producer = ?, collection = ?, folder = ?, pictures = ? WHERE id = ?`,
+		kit.Name, kit.Producer, kit.Collection, kit.folder, string(pictures), kit.ID)
 	if err != nil {
 		return err
 	}

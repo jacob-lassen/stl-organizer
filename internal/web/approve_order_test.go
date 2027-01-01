@@ -194,8 +194,7 @@ func TestKitStaysWhenTheOriginalCanNotBeMoved(t *testing.T) {
 	wantInbox(t, url, `[{"id": 0, "name": "a", "file": "a.zip", "status": "ready"}]`)
 
 	// The kit is in the database too, because the move is the last step.
-	status, body = approve(t, url, ardanna)
-	wantRefused(t, status, body, 409, "loot studios already has a kit named ardanna")
+	wantFound(t, url, "", "ardanna")
 }
 
 func TestApprovingTheSameItemTwiceGivesOneKit(t *testing.T) {

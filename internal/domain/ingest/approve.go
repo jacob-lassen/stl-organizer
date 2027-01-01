@@ -18,30 +18,38 @@ func (s *Service) Match(kit kits.Kit) (*kits.Kit, error) {
 	return s.kits.Match(kit)
 }
 
-// Approve copies an item's files to the library as a new kit, and moves the
-// item out of the Inbox. kit has what the user filled in.
-func (s *Service) Approve(id int, kit kits.Kit) (kits.Kit, error) {
+// Approve copies an item's files to the library, and moves the item out of the
+// Inbox. kit has what the user filled in. If that kit exists, the files are added
+// to it. Otherwise they become a new kit, and isNew is true.
+func (s *Service) Approve(id int, kit kits.Kit) (approved kits.Kit, isNew bool, err error) {
 	s.approving.Lock()
 	defer s.approving.Unlock()
 
-	kit, err := kits.Clean(kit)
+	kit, err = kits.Clean(kit)
 	if err != nil {
-		return kit, err
+		return kit, false, err
 	}
 	file, err := s.fileOf(id)
 	if err != nil {
-		return kit, err
+		return kit, false, err
 	}
 	item := filepath.Join(s.inbox, file)
 	if !disk.Exists(item) {
-		return kit, ErrGone
+		return kit, false, ErrGone
 	}
-	if err := s.kits.CheckIsNew(kit); err != nil {
-		return kit, err
+	existing, err := s.kits.Match(kit)
+	if err != nil {
+		return kit, false, err
+	}
+	isNew = existing == nil
+	if isNew {
+		if err := s.kits.CheckFolder(kit); err != nil {
+			return kit, false, err
+		}
 	}
 	files, err := listFiles(item)
 	if err != nil {
-		return kit, err
+		return kit, false, err
 	}
 
 	rootFolder := singleRootFolder(files)
@@ -49,35 +57,33 @@ func (s *Service) Approve(id int, kit kits.Kit) (kits.Kit, error) {
 	for _, file := range files {
 		path, err := pathInKit(file, rootFolder)
 		if err != nil {
-			return kit, err
+			return kit, false, err
 		}
 		if strings.EqualFold(path, "kit.json") {
 			continue // the app writes its own
 		}
 		pathsInKit[file] = path
-		if kits.IsPicture(path) {
-			kit.Pictures = append(kit.Pictures, path)
-		}
-	}
-	if len(kit.Pictures) > 0 {
-		kit.Thumbnail = kit.Pictures[0]
 	}
 
 	kit.Ingested = []kits.Ingested{}
 	if !disk.IsFolder(item) {
 		hash, err := disk.Hash(item)
 		if err != nil {
-			return kit, err
+			return kit, false, err
 		}
 		kit.Ingested = append(kit.Ingested, kits.Ingested{File: file, Hash: hash})
 	}
 
-	kit, err = s.kits.Add(kit, item, pathsInKit)
+	if isNew {
+		kit, err = s.kits.Add(kit, item, pathsInKit)
+	} else {
+		kit, err = s.kits.AddTo(*existing, kit, item, pathsInKit)
+	}
 	if err != nil {
-		return kit, err
+		return kit, false, err
 	}
 
 	s.reading.Lock()
 	defer s.reading.Unlock()
-	return kit, disk.MoveInto(s.ingested, item)
+	return kit, isNew, disk.MoveInto(s.ingested, item)
 }

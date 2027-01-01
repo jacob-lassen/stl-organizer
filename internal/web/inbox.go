@@ -99,10 +99,14 @@ func (api inboxAPI) approve(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errNotJSON)
 		return
 	}
-	approved, err := api.ingest.Approve(id, fields.toKit())
+	approved, isNew, err := api.ingest.Approve(id, fields.toKit())
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, withPictures(approved))
+	status := http.StatusOK
+	if isNew {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, withPictures(approved))
 }
