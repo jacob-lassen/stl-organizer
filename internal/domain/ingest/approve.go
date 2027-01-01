@@ -38,13 +38,19 @@ func (s *Service) Approve(id int, kit kits.Kit) (approved kits.Kit, isNew bool, 
 	if !disk.Exists(item) {
 		return kit, false, ErrGone
 	}
-	_, ingestedAs, err := s.statusOf(file)
+	status, ingestedAs, err := s.statusOf(file)
 	if err != nil {
 		return kit, false, err
 	}
-	if ingestedAs != "" {
+	switch status {
+	case Checking:
+		return kit, false, fmt.Errorf("%s %w", file, ErrChecking)
+	case Ingested:
 		return kit, false, fmt.Errorf("%s %w %s", file, ErrIngested, ingestedAs)
 	}
+	s.setIngesting(file)
+	defer s.setIngesting("")
+
 	existing, err := s.kits.Match(kit)
 	if err != nil {
 		return kit, false, err
@@ -75,10 +81,7 @@ func (s *Service) Approve(id int, kit kits.Kit) (approved kits.Kit, isNew bool, 
 
 	kit.Ingested = []kits.Ingested{}
 	if !disk.IsFolder(item) {
-		hash, err := disk.Hash(item)
-		if err != nil {
-			return kit, false, err
-		}
+		hash, _ := s.hashOf(file) // it is known, because the zip is checked
 		kit.Ingested = append(kit.Ingested, kits.Ingested{File: file, Hash: hash})
 	}
 
