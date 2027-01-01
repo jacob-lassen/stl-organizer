@@ -163,14 +163,12 @@ func (s *Service) CheckIsNew(kit Kit) error {
 
 // checkNotTaken refuses a kit if one has its producer, collection and name.
 func (s *Service) checkNotTaken(kit Kit) error {
-	existing, err := s.repository.all()
+	existing, err := s.Match(kit)
 	if err != nil {
 		return err
 	}
-	for _, other := range existing {
-		if other.isSameAs(kit) {
-			return fmt.Errorf("%s %w %s", other.Producer, ErrKitExists, other.Name)
-		}
+	if existing != nil {
+		return fmt.Errorf("%s %w %s", existing.Producer, ErrKitExists, existing.Name)
 	}
 	return nil
 }

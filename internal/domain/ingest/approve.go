@@ -8,6 +8,16 @@ import (
 	"github.com/jacob-lassen/stl-organizer/internal/domain/kits"
 )
 
+// Match returns the kit that an item's files would be added to, or nil if they
+// would become a new kit. kit has what the user filled in.
+func (s *Service) Match(kit kits.Kit) (*kits.Kit, error) {
+	kit, err := kits.Clean(kit)
+	if err != nil {
+		return nil, err
+	}
+	return s.kits.Match(kit)
+}
+
 // Approve copies an item's files to the library as a new kit, and moves the
 // item out of the Inbox. kit has what the user filled in.
 func (s *Service) Approve(id int, kit kits.Kit) (kits.Kit, error) {
