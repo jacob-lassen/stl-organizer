@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte'
   import { api } from './api.js'
+  import LooseTags from './LooseTags.svelte'
 
   let { id, form, approved } = $props()
 
@@ -13,12 +14,6 @@
     { title: 'Type', names: tags.type.map((tag) => tag.name) },
     { title: 'Setting', names: tags.setting.map((tag) => tag.name) },
   ])
-  // The loose tags are one text, such as "forest, reeds". What is offered while
-  // typing replaces the whole text, so it starts with the tags before the last comma.
-  const beforeLastTag = $derived(form.looseTags.match(/^(.*,\s*)?/)[0])
-  const offeredTags = $derived(
-    tags.loose.map((tag) => tag.name).filter((name) => !splitTags(beforeLastTag).includes(name)),
-  )
 
   onMount(async () => {
     producers = await api('GET', 'producers')
@@ -29,10 +24,6 @@
     form.tags = form.tags.includes(tag) ? form.tags.filter((other) => other !== tag) : [...form.tags, tag]
   }
 
-  function splitTags(text) {
-    return text.split(',').map((tag) => tag.trim().toLowerCase())
-  }
-
   async function approve() {
     // Another item can be open when the ingest is done, and then id and form
     // are that item's.
@@ -41,7 +32,7 @@
     approvedForm.ingesting = true
     try {
       const { producer, collection, name } = approvedForm
-      const tags = [...approvedForm.tags, ...splitTags(approvedForm.looseTags)]
+      const tags = [...approvedForm.tags, ...approvedForm.looseTags, approvedForm.typedTag]
       await api('POST', `inbox/${approvedId}/approve`, { producer, collection, name, tags })
       await approved(approvedId)
     } finally {
@@ -87,18 +78,14 @@
         {/each}
       </div>
     {/each}
-    <label class="loose">
-      <span>Loose <span class="quiet">(separate tags with commas)</span></span>
-      <input bind:value={form.looseTags} list="loose" autocomplete="off" placeholder="forest, reeds">
-    </label>
-    <datalist id="loose">
-      {#each offeredTags as name (name)}<option value={beforeLastTag + name}></option>{/each}
-    </datalist>
+    <h3>Loose</h3>
+    <LooseTags bind:chosen={form.looseTags} bind:typed={form.typedTag} known={tags.loose} />
   {:else}
     <p class="quiet">Fill in producer and name to go on to tags.</p>
   {/if}
 
-  <button class="approve" disabled={!ready} onclick={approve}>
+  <!-- Without preventDefault the loose tags lose focus, their list closes, and the button moves before the click. -->
+  <button class="approve" disabled={!ready} onmousedown={(event) => event.preventDefault()} onclick={approve}>
     {form.ingesting ? 'Ingesting…' : 'Approve'}
   </button>
 </fieldset>
@@ -139,10 +126,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-  }
-
-  .loose {
-    margin-top: 16px;
   }
 
   .tag {
