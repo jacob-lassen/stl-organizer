@@ -265,7 +265,7 @@ func (r repository) get(id int64) (Kit, error) {
 }
 
 // find returns the kits that the end of a query asks for, such as ORDER BY name.
-// They have what is in the database, so not Thumbnail and Ingested.
+// They come without Thumbnail and Ingested. fillFromFile gets those.
 func (r repository) find(endOfQuery string, args ...any) ([]Kit, error) {
 	rows, err := r.db.Query(`
 		SELECT id, name, producer, collection, folder, pictures,

@@ -81,7 +81,10 @@ func (s *Service) Approve(id int, kit kits.Kit) (approved kits.Kit, isNew bool, 
 
 	kit.Ingested = []kits.Ingested{}
 	if !disk.IsFolder(item) {
-		hash, _ := s.hashOf(file) // it is known, because the zip is checked
+		hash, isKnown := s.hashOf(file)
+		if !isKnown { // the zip was replaced just now
+			return kit, false, fmt.Errorf("%s %w", file, ErrChecking)
+		}
 		kit.Ingested = append(kit.Ingested, kits.Ingested{File: file, Hash: hash})
 	}
 
