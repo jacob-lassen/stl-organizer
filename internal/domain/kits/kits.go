@@ -105,10 +105,10 @@ func (s *Service) Add(kit Kit, looseTags []string, zipOrFolder string, files map
 	if err := s.repository.writeFiles(kit, zipOrFolder, files); err != nil {
 		return kit, err
 	}
-	if err := s.tags.AddLoose(looseTags); err != nil {
+	if err := s.index(&kit); err != nil {
 		return kit, err
 	}
-	return kit, s.index(&kit)
+	return kit, s.tags.AddLoose(looseTags)
 }
 
 // CheckIsNew refuses a kit that exists, or whose folder is taken.

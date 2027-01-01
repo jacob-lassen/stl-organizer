@@ -142,7 +142,7 @@ func TestTagsTypedAsLooseBecomeLooseTags(t *testing.T) {
 	want := `{
 		"type": ["miniature", "terrain", "scenery", "bits", "base", "bust", "accessory"],
 		"setting": ["fantasy", "sci-fi", "historic", "modern"],
-		"loose": ["terrain", "swamp", "fantasy"]
+		"loose": ["swamp", "terrain", "fantasy"]
 	}`
 	wantTagsFile(t, drive, want)
 
