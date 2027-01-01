@@ -132,7 +132,7 @@ func TestRefusedChangeLeavesEverythingAsItWas(t *testing.T) {
 		{"1", `{"collection": "bugs", "tags": ["new"]}`, 409,
 			"The folder loot studios/bugs/ardanna would be inside another kit"},
 		{"1", `{"producer": "new", "name": "` + tooLong + `", "tags": ["new"]}`, 500,
-			"rename " + library + "/Here " + library + "/new/" + tooLong + ": file name too long"},
+			"rename " + library + "/_moving " + library + "/new/" + tooLong + ": file name too long"},
 	} {
 		status, body := call(t, "PATCH", url+"/api/kits/"+test.id, test.changes)
 
@@ -159,4 +159,41 @@ func TestFolderAndKitJSONAreChangedBeforeTheDatabase(t *testing.T) {
 	wantFileJSON(t, filepath.Join(drive, "library", "a", "stone", "kit.json"), `{
 		"name": "stone", "producer": "a", "tags": [], "ingested": []
 	}`)
+}
+
+// A kit named vampires gets the collection vampires, so its new folder is inside
+// its old one.
+func TestKitCanMoveIntoItsOwnFolder(t *testing.T) {
+	for _, test := range []struct{ changes, name string }{
+		{`{"collection": "vampires"}`, "vampires"},
+		{`{"collection": "vampires", "name": "ardanna"}`, "ardanna"},
+	} {
+		drive := t.TempDir()
+		library := filepath.Join(drive, "library")
+		addKit(t, drive, "loot studios/vampires", `{"name": "vampires", "producer": "loot studios", "tags": [], "ingested": []}`)
+		addFile(t, filepath.Join(library, "loot studios", "vampires", "a.jpg"), "a")
+		url := startApp(t, drive)
+		before := readFiles(t, drive)
+
+		// The move fails when the folder is already out of the way.
+		tooLong := strings.Repeat("a", 300)
+		status, body := call(t, "PATCH", url+"/api/kits/1", `{"collection": "vampires", "name": "`+tooLong+`"}`)
+		if status != 500 || !strings.Contains(body, "file name too long") {
+			t.Errorf("got %d %s, want 500 and that the name is too long", status, body)
+		}
+		wantUnchanged(t, drive, before)
+
+		want := `{
+			"id": 1, "name": "` + test.name + `", "producer": "loot studios", "collection": "vampires", "tags": [],
+			"thumbnail": "/api/kits/1/pictures/0", "pictures": ["/api/kits/1/pictures/0"]
+		}`
+		wantEdited(t, url, test.changes, want)
+
+		wantFiles(t, library, files{"loot studios/vampires/" + test.name + "/a.jpg": "a"})
+		wantFileJSON(t, filepath.Join(library, "loot studios", "vampires", test.name, "kit.json"), `{
+			"name": "`+test.name+`", "producer": "loot studios", "collection": "vampires", "tags": [], "ingested": []
+		}`)
+		wantPictures(t, url, 1, "a")
+		wantOK(t, startApp(t, drive)+"/api/kits/1", want)
+	}
 }

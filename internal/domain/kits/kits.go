@@ -180,13 +180,15 @@ func (s *Service) checkNames(kit Kit) error {
 }
 
 // checkFolder refuses a kit whose folder exists, or would be inside another kit.
+// Inside the folder it has now is fine, as that one moves away.
 func (s *Service) checkFolder(kit Kit) error {
 	folder := folderOf(kit)
 	if disk.Exists(filepath.Join(s.library, folder)) {
 		return fmt.Errorf("The folder %s %w", folder, ErrFolderExists)
 	}
 	for parent := path.Dir(folder); parent != "."; parent = path.Dir(parent) {
-		if disk.Exists(filepath.Join(s.library, parent, "kit.json")) {
+		parentFolder := filepath.Join(s.library, parent)
+		if disk.Exists(filepath.Join(parentFolder, "kit.json")) && !disk.IsSame(parentFolder, kit.folder) {
 			return fmt.Errorf("The folder %s %w", folder, ErrInsideKit)
 		}
 	}

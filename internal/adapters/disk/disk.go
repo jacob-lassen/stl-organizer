@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -104,15 +105,22 @@ func MoveInto(folder, path string) error {
 }
 
 // MoveTo moves a folder to target, and makes the folders target is in. If it
-// fails, the folders it made are deleted again.
+// fails, the folder is put back and the folders it made are deleted again.
+//
+// The folder gets a temporary name first, because target can be inside it.
 func MoveTo(target, folder string) error {
+	temporary := filepath.Join(filepath.Dir(folder), "_moving")
+	if err := os.Rename(folder, temporary); err != nil {
+		return err
+	}
 	var newFolders NewFiles
 	err := newFolders.makeFolder(filepath.Dir(target))
 	if err == nil {
-		err = os.Rename(folder, target)
+		err = os.Rename(temporary, target)
 	}
 	if err != nil {
 		newFolders.Delete()
+		return errors.Join(err, os.Rename(temporary, folder))
 	}
-	return err
+	return nil
 }
