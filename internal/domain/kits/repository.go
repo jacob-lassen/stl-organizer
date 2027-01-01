@@ -120,11 +120,40 @@ func (r repository) add(kits ...*Kit) error {
 		if kit.ID, err = result.LastInsertId(); err != nil {
 			return err
 		}
-		for _, tag := range kit.Tags {
-			if _, err := tx.Exec(`INSERT INTO kit_tags (kit_id, tag) VALUES (?, ?)`, kit.ID, tag); err != nil {
-				return err
-			}
+		if err := addTags(tx, *kit); err != nil {
+			return err
 		}
+	}
+	return tx.Commit()
+}
+
+func addTags(tx *sql.Tx, kit Kit) error {
+	for _, tag := range kit.Tags {
+		if _, err := tx.Exec(`INSERT INTO kit_tags (kit_id, tag) VALUES (?, ?)`, kit.ID, tag); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// update changes a kit that is in the database.
+func (r repository) update(kit Kit) error {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // does nothing after a commit
+
+	_, err = tx.Exec(`UPDATE kits SET name = ?, producer = ?, collection = ?, folder = ? WHERE id = ?`,
+		kit.Name, kit.Producer, kit.Collection, kit.folder, kit.ID)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM kit_tags WHERE kit_id = ?`, kit.ID); err != nil {
+		return err
+	}
+	if err := addTags(tx, kit); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

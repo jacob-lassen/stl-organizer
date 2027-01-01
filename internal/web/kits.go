@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -57,6 +58,37 @@ func (api kitsAPI) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, withPictures(found))
+}
+
+func (api kitsAPI) edit(w http.ResponseWriter, r *http.Request) {
+	id, err := kitID(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	found, err := api.kits.Get(id)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	// Decode only replaces the fields that are in the request, so the others
+	// stay as they are.
+	changed := withPictures(found).kit
+	if err := json.NewDecoder(r.Body).Decode(&changed); err != nil {
+		writeError(w, errNotJSON)
+		return
+	}
+	edited, err := api.kits.Edit(id, kits.Kit{
+		Name:       changed.Name,
+		Producer:   changed.Producer,
+		Collection: changed.Collection,
+		Tags:       changed.Tags,
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, withPictures(edited))
 }
 
 func (api kitsAPI) picture(w http.ResponseWriter, r *http.Request) {

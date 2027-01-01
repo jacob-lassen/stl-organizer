@@ -148,7 +148,7 @@ func TestKitJSONIsWrittenBeforeTheDatabase(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
 	addZip(t, drive, "a.zip", files{"body.stl": "solid"})
-	refuseKitsInDatabase(t, drive)
+	refuseInDatabase(t, drive, "INSERT")
 
 	status, body := approve(t, url, ardanna)
 
@@ -161,8 +161,8 @@ func TestKitJSONIsWrittenBeforeTheDatabase(t *testing.T) {
 	wantInbox(t, url, `[{"id": 0, "name": "a", "file": "a.zip", "status": "ready"}]`)
 }
 
-// refuseKitsInDatabase lets the app read its database but not add kits to it.
-func refuseKitsInDatabase(t *testing.T, drive string) {
+// refuseInDatabase lets the app read its database but not INSERT or UPDATE kits.
+func refuseInDatabase(t *testing.T, drive, change string) {
 	t.Helper()
 
 	db, err := sql.Open("sqlite", filepath.Join(drive, "_data", "index.db"))
@@ -170,7 +170,7 @@ func refuseKitsInDatabase(t *testing.T, drive string) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_, err = db.Exec(`CREATE TRIGGER refuse BEFORE INSERT ON kits
+	_, err = db.Exec(`CREATE TRIGGER refuse BEFORE ` + change + ` ON kits
 		BEGIN SELECT RAISE(ABORT, 'refused by the test'); END`)
 	if err != nil {
 		t.Fatal(err)

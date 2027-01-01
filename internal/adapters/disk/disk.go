@@ -53,6 +53,14 @@ func IsFolder(path string) bool {
 	return err == nil && info.IsDir()
 }
 
+// IsSame tells whether two paths lead to the same file or folder. On Windows
+// that can be so when they differ in upper and lower case.
+func IsSame(path, other string) bool {
+	info, err := os.Stat(path)
+	otherInfo, otherErr := os.Stat(other)
+	return err == nil && otherErr == nil && os.SameFile(info, otherInfo)
+}
+
 // OpenInExplorer opens a folder in a Windows Explorer window. It doesn't wait
 // for Explorer, whose exit code says nothing: it is 1 when all went well too.
 //
@@ -93,4 +101,18 @@ func MoveInto(folder, path string) error {
 		target = filepath.Join(folder, fmt.Sprintf("%s (%d)%s", name, n, extension))
 	}
 	return os.Rename(path, target)
+}
+
+// MoveTo moves a folder to target, and makes the folders target is in. If it
+// fails, the folders it made are deleted again.
+func MoveTo(target, folder string) error {
+	var newFolders NewFiles
+	err := newFolders.makeFolder(filepath.Dir(target))
+	if err == nil {
+		err = os.Rename(folder, target)
+	}
+	if err != nil {
+		newFolders.Delete()
+	}
+	return err
 }
