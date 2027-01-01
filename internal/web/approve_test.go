@@ -123,6 +123,33 @@ func TestKitWithoutCollectionTagsOrPicture(t *testing.T) {
 	}
 }
 
+func TestTagsTypedAsLooseBecomeLooseTags(t *testing.T) {
+	drive := t.TempDir()
+	url := startApp(t, drive)
+	addZip(t, drive, "ardanna.zip", files{"body.stl": "solid"})
+
+	status, body := approve(t, url, `{
+		"producer": "a", "name": "ardanna", "tags": ["miniature", "fantasy"], "looseTags": [" Terrain ", "swamp", "fantasy", ""]
+	}`)
+
+	if status != 201 {
+		t.Errorf("status is %d, want 201", status)
+	}
+	wantJSON(t, body, `{
+		"id": 1, "name": "ardanna", "producer": "a", "collection": "",
+		"tags": ["miniature", "fantasy", "terrain", "swamp"], "pictures": []
+	}`)
+	want := `{
+		"type": ["miniature", "terrain", "scenery", "bits", "base", "bust", "accessory"],
+		"setting": ["fantasy", "sci-fi", "historic", "modern"],
+		"loose": ["terrain", "swamp", "fantasy"]
+	}`
+	wantTagsFile(t, drive, want)
+
+	startApp(t, drive)
+	wantTagsFile(t, drive, want) // miniature was clicked under Type, so it is not loose
+}
+
 func TestApprovingWithoutProducerOrNameIsRefused(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)

@@ -98,10 +98,14 @@ func Clean(kit Kit) (Kit, error) {
 
 // Add copies files from inside a zip or folder to a new kit's folder, and saves
 // the kit. The kit must have passed Clean and CheckIsNew. files has the path of
-// each file, and its path in the kit's folder.
-func (s *Service) Add(kit Kit, zipOrFolder string, files map[string]string) (Kit, error) {
+// each file, and its path in the kit's folder. looseTags are the kit's tags that
+// were typed as loose.
+func (s *Service) Add(kit Kit, looseTags []string, zipOrFolder string, files map[string]string) (Kit, error) {
 	kit.folder = filepath.Join(s.library, folderOf(kit))
 	if err := s.repository.writeFiles(kit, zipOrFolder, files); err != nil {
+		return kit, err
+	}
+	if err := s.tags.AddLoose(looseTags); err != nil {
 		return kit, err
 	}
 	return kit, s.index(&kit)

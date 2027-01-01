@@ -31,9 +31,9 @@
     const approvedForm = form
     approvedForm.ingesting = true
     try {
-      const { producer, collection, name } = approvedForm
-      const tags = [...approvedForm.tags, ...approvedForm.looseTags, approvedForm.typedTag]
-      await api('POST', `inbox/${approvedId}/approve`, { producer, collection, name, tags })
+      const { producer, collection, name, tags } = approvedForm
+      const looseTags = [...approvedForm.looseTags, approvedForm.typedTag]
+      await api('POST', `inbox/${approvedId}/approve`, { producer, collection, name, tags, looseTags })
       await approved(approvedId)
     } finally {
       approvedForm.ingesting = false

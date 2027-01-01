@@ -82,6 +82,7 @@ func (api inboxAPI) approve(w http.ResponseWriter, r *http.Request) {
 		Producer   string   `json:"producer"`
 		Collection string   `json:"collection"`
 		Tags       []string `json:"tags"`
+		LooseTags  []string `json:"looseTags"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&kit); err != nil {
 		writeError(w, errNotJSON)
@@ -92,7 +93,7 @@ func (api inboxAPI) approve(w http.ResponseWriter, r *http.Request) {
 		Producer:   kit.Producer,
 		Collection: kit.Collection,
 		Tags:       kit.Tags,
-	})
+	}, kit.LooseTags)
 	if err != nil {
 		writeError(w, err)
 		return

@@ -21,7 +21,7 @@ _Avoid_: Import, intake
 The place where new files are dropped and the page where their ingest is handled.
 
 **Tag**:
-A word on a kit that helps you find it. It belongs to one tag group or is loose, never both. Tags have no relations to each other.
+A word on a kit that helps you find it. It is in a tag group, loose, or both. Tags have no relations to each other.
 
 **Tag group**:
 A set of tags that answer the same question about a kit. There are two: Type and Setting.
@@ -35,7 +35,7 @@ The tag group for what world a kit fits in, such as fantasy or sci-fi.
 _Avoid_: Genre, theme, universe
 
 **Loose tag**:
-A tag without a group, such as priest, dog or church.
+A tag typed by the user instead of picked from a tag group, such as priest, dog or church. It can be the same word as a Type or Setting tag.
 _Avoid_: Subject, other
 
 **Terrain**:
