@@ -84,6 +84,22 @@ func OpenInExplorer(folder string) error {
 	return explorer.Start()
 }
 
+// Version tells one version of a file from another. While it is the same, the file
+// has not changed.
+type Version struct {
+	size    int64
+	changed int64 // in nanoseconds
+}
+
+// VersionOf returns the version of a file that is there now.
+func VersionOf(path string) (Version, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return Version{}, err
+	}
+	return Version{info.Size(), info.ModTime().UnixNano()}, nil
+}
+
 // Hash returns the SHA-256 hash of a file.
 func Hash(path string) (string, error) {
 	file, err := os.Open(path)

@@ -23,11 +23,13 @@
     form?.picked && ['producer', 'collection', 'name'].every((field) => form[field] === form.picked[field]),
   )
 
-  // The first item is opened when the page is entered and when the open one is
-  // gone. Otherwise the open item stays open, also when new ones appear above it.
+  // The first item that can be ingested is opened when the page is entered, and when
+  // the open one is gone or turns out to be ingested already. Otherwise the open item
+  // stays open, also when new ones appear above it.
   $effect(() => {
-    if (open) return
-    if (items.length > 0) openItem(items[0])
+    if (open && open.status !== 'ingested') return
+    const first = items.find((item) => item.status === 'ready')
+    if (first) openItem(first)
     else openId = undefined
   })
 
@@ -86,6 +88,7 @@
     <button
       class={{ selected: item.id === openId }}
       aria-current={item.id === openId ? 'true' : undefined}
+      disabled={item.status === 'ingested'}
       onclick={() => openItem(item)}
     >
       <span class="thumbnail">
@@ -94,6 +97,11 @@
       <span class="text">
         <strong>{item.name}</strong>
         <span class="quiet">{item.file}</span>
+        {#if item.status === 'checking'}
+          <span class="quiet">Checking…</span>
+        {:else if item.status === 'ingested'}
+          <span class="ingested">Already ingested as {item.ingestedAs}</span>
+        {/if}
       </span>
     </button>
   {:else}
@@ -117,6 +125,7 @@
         buttonText={form.saving ? 'Ingesting…' : 'Approve'}
         save={(kit) => approve(open.id, kit)}
         locked={form.match?.tags}
+        waitText={open.status === 'checking' ? 'Still checking the zip. You can approve when it is done.' : ''}
       >
         {#snippet above()}
           <button class="pick" onclick={() => (picking = true)}>Add to existing kit…</button>
@@ -174,7 +183,20 @@
     text-align: left;
   }
 
-  .list button:hover,
+  .list button:disabled {
+    cursor: default;
+  }
+
+  .list button:disabled .thumbnail {
+    opacity: 0.45;
+  }
+
+  .ingested {
+    color: var(--warning);
+    font-size: 0.87em;
+  }
+
+  .list button:enabled:hover,
   .list button.selected {
     background: var(--hover);
   }

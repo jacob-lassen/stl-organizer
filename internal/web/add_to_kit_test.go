@@ -135,7 +135,7 @@ func TestFilesAlreadyInTheKitAreSkippedOrNumbered(t *testing.T) {
 
 			// The folder has the same files as the zip, so it adds nothing.
 			for _, id := range []string{"0", "1"} {
-				call(t, "GET", url+"/api/inbox", "")
+				checkedInbox(t, url)
 				status, body := call(t, "POST", url+"/api/inbox/"+id+"/approve", ardanna)
 
 				if status != 200 {
@@ -154,7 +154,7 @@ func TestKitWithoutAThumbnailGetsOneFromTheNewFiles(t *testing.T) {
 	wantApproved(t, url, ardanna)
 	addFolder(t, drive, "a", files{"body.stl": "solid", "renders/b.jpg": "b", "renders/a.jpg": "a"})
 
-	call(t, "GET", url+"/api/inbox", "")
+	checkedInbox(t, url)
 	status, body := call(t, "POST", url+"/api/inbox/1/approve", ardanna)
 
 	if status != 200 {
@@ -257,7 +257,7 @@ func limitFileSize(t *testing.T, bytes uint64) (restore func()) {
 
 func TestKitIsAsItWasWhenKitJSONCanNotBeWritten(t *testing.T) {
 	drive := t.TempDir()
-	longName := strings.Repeat("a", 200_000) + ".zip"
+	longName := strings.Repeat("a", 2_000_000) + ".zip"
 	addKit(t, drive, "loot studios/ardanna", `{
 		"name": "ardanna", "producer": "loot studios", "tags": ["orc"], "ingested": [{"file": "`+longName+`", "hash": "9f2c"}]
 	}`)
@@ -266,7 +266,9 @@ func TestKitIsAsItWasWhenKitJSONCanNotBeWritten(t *testing.T) {
 	before := readFiles(t, drive)
 	_, kits := call(t, "GET", url+"/api/kits", "")
 
-	restore := limitFileSize(t, 100_000)
+	// Large enough for the other files that are written during the tests: the database,
+	// and the log that Go keeps of every file the tests open.
+	restore := limitFileSize(t, 1_000_000)
 	approveStatus, approveBody := approve(t, url, ardanna)
 	editStatus, editBody := call(t, "PATCH", url+"/api/kits/1", `{"tags": ["priest"]}`)
 	restore()

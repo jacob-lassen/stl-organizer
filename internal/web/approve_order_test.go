@@ -112,7 +112,7 @@ func TestIngestContinuesWhenTheTabIsClosed(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
 	finish := addSlowFolder(t, drive, "a", files{"body.stl": "solid"})
-	call(t, "GET", url+"/api/inbox", "")
+	checkedInbox(t, url)
 	tab, closeTab := context.WithCancel(context.Background())
 	request, err := http.NewRequestWithContext(tab, "POST", url+"/api/inbox/0/approve", strings.NewReader(ardanna))
 	if err != nil {
@@ -191,7 +191,7 @@ func TestKitStaysWhenTheOriginalCanNotBeMoved(t *testing.T) {
 		t.Errorf("status is %d, want 500: %s", status, body)
 	}
 	wantFiles(t, filepath.Join(drive, "library", "loot studios", "ardanna"), files{"body.stl": "solid"})
-	wantInbox(t, url, `[{"id": 0, "name": "a", "file": "a.zip", "status": "ready"}]`)
+	wantInbox(t, url, `[{"id": 0, "name": "a", "file": "a.zip", "status": "ingested", "ingestedAs": "ardanna"}]`)
 
 	// The kit is in the database too, because the move is the last step.
 	wantFound(t, url, "", "ardanna")

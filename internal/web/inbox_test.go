@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 )
 
 // files are the files in a zip or folder: path to contents.
@@ -60,14 +62,30 @@ func addFile(t *testing.T, path, content string) {
 	}
 }
 
+// checkedInbox asks for the Inbox until every zip in it is checked, and returns
+// the answer. Items also get their id by it.
+func checkedInbox(t *testing.T, url string) string {
+	t.Helper()
+
+	for range 500 {
+		status, body := call(t, "GET", url+"/api/inbox", "")
+		if status != 200 {
+			t.Fatalf("status is %d, want 200: %s", status, body)
+		}
+		if !strings.Contains(body, `"status":"checking"`) {
+			return body
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the zips in the Inbox are still being checked")
+	return ""
+}
+
+// wantInbox checks what is in the Inbox once every zip in it is checked.
 func wantInbox(t *testing.T, url, want string) {
 	t.Helper()
 
-	status, body := call(t, "GET", url+"/api/inbox", "")
-	if status != 200 {
-		t.Errorf("status is %d, want 200", status)
-	}
-	wantJSON(t, body, want)
+	wantJSON(t, checkedInbox(t, url), want)
 }
 
 func TestEmptyInboxHasNoItems(t *testing.T) {
@@ -226,7 +244,7 @@ func TestPictureOfAnItemThatIsGoneIsNotFound(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
 	addZip(t, drive, "Bugs.zip", files{"front.jpg": "front"})
-	call(t, "GET", url+"/api/inbox", "")
+	checkedInbox(t, url)
 	removeFromInbox(t, drive, "Bugs.zip")
 
 	for _, id := range []string{"0", "7", "x"} {
@@ -247,7 +265,7 @@ func TestLookingAtTheInboxChangesNothingOnTheDrive(t *testing.T) {
 	addFile(t, filepath.Join(drive, "library", "Loot Studios", "Vampire", "body.stl"), "solid")
 	before := readFiles(t, drive)
 
-	call(t, "GET", url+"/api/inbox", "")
+	checkedInbox(t, url)
 	call(t, "GET", url+"/api/inbox/0/picture", "")
 	call(t, "GET", url+"/api/inbox/1/picture", "")
 

@@ -13,11 +13,12 @@ import (
 
 const ardanna = `{"producer": "Loot Studios", "name": "Ardanna"}`
 
-// approve approves item 0 of the Inbox, which is the first one a test drops.
+// approve approves item 0 of the Inbox, which is the first one a test drops, once
+// it is checked.
 func approve(t *testing.T, url, kit string) (int, string) {
 	t.Helper()
 
-	call(t, "GET", url+"/api/inbox", "") // an item gets its id when the Inbox is asked for
+	checkedInbox(t, url)
 	return call(t, "POST", url+"/api/inbox/0/approve", kit)
 }
 
@@ -153,7 +154,7 @@ func TestApprovingAnItemThatIsGoneIsNotFound(t *testing.T) {
 	drive := t.TempDir()
 	url := startApp(t, drive)
 	addZip(t, drive, "bugs.zip", files{"body.stl": "solid"})
-	call(t, "GET", url+"/api/inbox", "")
+	checkedInbox(t, url)
 	removeFromInbox(t, drive, "bugs.zip")
 
 	for _, id := range []string{"0", "7", "x"} {
@@ -171,7 +172,7 @@ func TestApprovingIsRefusedBeforeTheZipIsRead(t *testing.T) {
 	url := startApp(t, drive)
 	addFile(t, filepath.Join(drive, "_inbox", "a.zip"), "not a zip")
 	addZip(t, drive, "b.zip", files{"body.stl": "solid"})
-	call(t, "GET", url+"/api/inbox", "")
+	checkedInbox(t, url)
 	removeFromInbox(t, drive, "b.zip")
 
 	for _, test := range []struct {
@@ -374,7 +375,7 @@ func TestOriginalGetsANumberWhenItsNameIsTaken(t *testing.T) {
 	addFolder(t, drive, "Rock v1.5", files{"body.stl": "second"})
 	zip := readFile(t, filepath.Join(drive, "_inbox", "Rock.zip"))
 
-	call(t, "GET", url+"/api/inbox", "")
+	checkedInbox(t, url)
 	call(t, "POST", url+"/api/inbox/0/approve", `{"producer": "loot studios", "name": "a"}`)
 	call(t, "POST", url+"/api/inbox/1/approve", `{"producer": "loot studios", "name": "b"}`)
 

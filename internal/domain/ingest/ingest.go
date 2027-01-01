@@ -19,6 +19,8 @@ type Item struct {
 	Name       string // the suggested name
 	File       string // the name of the zip or folder
 	HasPicture bool
+	Status     Status
+	IngestedAs string // the name of the kit it was ingested into, if it was
 }
 
 // Service looks at what is in the Inbox, and moves it to the library.
@@ -27,9 +29,12 @@ type Service struct {
 	ingested string
 	kits     *kits.Service
 
-	mutex sync.Mutex // requests run at the same time, but seen is used by one at a time
-	seen  []string   // every file seen since the app started; an item's id is its place here
+	mutex     sync.Mutex           // requests run at the same time, but these three are used by one at a time
+	seen      []string             // every file seen since the app started; an item's id is its place here
+	hashes    map[string]hashedZip // the zips that are checked, by file name
+	ingesting string               // the file that an ingest runs for now, or ""
 
+	checking  sync.Mutex   // one zip is hashed at a time
 	approving sync.Mutex   // one ingest runs at a time
 	reading   sync.RWMutex // an item can't be moved while it is read, because Windows refuses that
 }
@@ -37,10 +42,12 @@ type Service struct {
 // New uses inbox as the folder where files are dropped, and ingested as the
 // folder where they go once their kit is in the library.
 func New(inbox, ingested string, kits *kits.Service) *Service {
-	return &Service{inbox: inbox, ingested: ingested, kits: kits}
+	return &Service{inbox: inbox, ingested: ingested, kits: kits, hashes: map[string]hashedZip{}}
 }
 
-// Items returns what is in the Inbox now, sorted by file name.
+// Items returns what is in the Inbox now, sorted by file name. It does not wait for
+// new zips to be checked. That is done in the background, and a later call has the
+// result.
 func (s *Service) Items() ([]Item, error) {
 	s.reading.RLock()
 	defer s.reading.RUnlock()
@@ -50,14 +57,25 @@ func (s *Service) Items() ([]Item, error) {
 		return nil, err
 	}
 	var items []Item
+	var unchecked []string
 	for _, file := range names {
+		status, ingestedAs, err := s.statusOf(file)
+		if err != nil {
+			return nil, err
+		}
+		if status == Checking {
+			unchecked = append(unchecked, file)
+		}
 		items = append(items, Item{
 			ID:         s.idOf(file),
 			Name:       suggestName(file),
 			File:       file,
 			HasPicture: firstPicture(filepath.Join(s.inbox, file)) != "",
+			Status:     status,
+			IngestedAs: ingestedAs,
 		})
 	}
+	s.checkInBackground(unchecked)
 	return items, nil
 }
 
