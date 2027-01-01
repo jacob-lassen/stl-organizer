@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -31,6 +32,18 @@ type kitDetail struct {
 	Pictures []string `json:"pictures"`
 }
 
+// kitFields are the fields of a kit that a user fills in.
+type kitFields struct {
+	Name       string   `json:"name"`
+	Producer   string   `json:"producer"`
+	Collection string   `json:"collection"`
+	Tags       []string `json:"tags"`
+}
+
+func (f kitFields) toKit() kits.Kit {
+	return kits.Kit{Name: f.Name, Producer: f.Producer, Collection: f.Collection, Tags: f.Tags}
+}
+
 func (api kitsAPI) list(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	found, err := api.kits.Find(query.Get("search"), query["tag"])
@@ -57,6 +70,32 @@ func (api kitsAPI) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, withPictures(found))
+}
+
+func (api kitsAPI) edit(w http.ResponseWriter, r *http.Request) {
+	id, err := kitID(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	found, err := api.kits.Get(id)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	// Decode only replaces the fields that are in the request, so the others
+	// stay as they are.
+	fields := kitFields{found.Name, found.Producer, found.Collection, found.Tags}
+	if err := json.NewDecoder(r.Body).Decode(&fields); err != nil {
+		writeError(w, errNotJSON)
+		return
+	}
+	edited, err := api.kits.Edit(id, fields.toKit())
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, withPictures(edited))
 }
 
 func (api kitsAPI) picture(w http.ResponseWriter, r *http.Request) {

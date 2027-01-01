@@ -107,8 +107,62 @@ func (s *Service) Add(kit Kit, zipOrFolder string, files map[string]string) (Kit
 	return kit, s.index(&kit)
 }
 
+// Edit gives a kit the name, producer, collection and tags of changed. The kit's
+// folder only moves if it gets another name, producer or collection.
+func (s *Service) Edit(id int64, changed Kit) (Kit, error) {
+	changed, err := Clean(changed)
+	if err != nil {
+		return changed, err
+	}
+	kit, err := s.Get(id)
+	if err != nil {
+		return kit, err
+	}
+	isMoved := !kit.isSameAs(changed)
+	if err := s.repository.fillFromFile(&kit); err != nil {
+		return kit, err
+	}
+	kit.Name, kit.Producer, kit.Collection, kit.Tags = changed.Name, changed.Producer, changed.Collection, changed.Tags
+
+	if isMoved {
+		if kit.folder, err = s.move(kit); err != nil {
+			return kit, err
+		}
+	}
+	if err := s.repository.update(kit); err != nil {
+		return kit, err
+	}
+	return kit, s.tags.AddMissing(kit.Tags)
+}
+
+// move moves a kit's folder to where its name, producer and collection say, and
+// returns its new path. It is refused if the kit exists or the folder is taken.
+func (s *Service) move(kit Kit) (string, error) {
+	if err := s.checkNotTaken(kit); err != nil {
+		return "", err
+	}
+	target := filepath.Join(s.library, folderOf(kit))
+	// The names a:b and a?b give the same folder, and Windows ignores case, so the
+	// kit can be there already.
+	if disk.IsSame(target, kit.folder) {
+		return kit.folder, nil
+	}
+	if err := s.checkFolder(kit); err != nil {
+		return "", err
+	}
+	return target, disk.MoveTo(target, kit.folder)
+}
+
 // CheckIsNew refuses a kit that exists, or whose folder is taken.
 func (s *Service) CheckIsNew(kit Kit) error {
+	if err := s.checkNotTaken(kit); err != nil {
+		return err
+	}
+	return s.checkFolder(kit)
+}
+
+// checkNotTaken refuses a kit if one has its producer, collection and name.
+func (s *Service) checkNotTaken(kit Kit) error {
 	existing, err := s.repository.all()
 	if err != nil {
 		return err
@@ -118,13 +172,19 @@ func (s *Service) CheckIsNew(kit Kit) error {
 			return fmt.Errorf("%s %w %s", other.Producer, ErrKitExists, other.Name)
 		}
 	}
+	return nil
+}
 
+// checkFolder refuses a kit whose folder exists, or would be inside another kit.
+// Inside the folder it has now is fine, as that one moves away.
+func (s *Service) checkFolder(kit Kit) error {
 	folder := folderOf(kit)
 	if disk.Exists(filepath.Join(s.library, folder)) {
 		return fmt.Errorf("The folder %s %w", folder, ErrFolderExists)
 	}
 	for parent := path.Dir(folder); parent != "."; parent = path.Dir(parent) {
-		if disk.Exists(filepath.Join(s.library, parent, "kit.json")) {
+		parentFolder := filepath.Join(s.library, parent)
+		if disk.Exists(filepath.Join(parentFolder, "kit.json")) && !disk.IsSame(parentFolder, kit.folder) {
 			return fmt.Errorf("The folder %s %w", folder, ErrInsideKit)
 		}
 	}
@@ -139,7 +199,7 @@ func (k Kit) isSameAs(other Kit) bool {
 // characters anywhere, and a dot at the end.
 var notInFolderNames = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]|\.$`)
 
-// folderOf returns the place of a new kit's folder in the library, such as
+// folderOf returns the place of a new or moved kit's folder in the library, such as
 // loot studios/vampires/ardanna.
 func folderOf(kit Kit) string {
 	var names []string

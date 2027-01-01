@@ -1,26 +1,35 @@
 <script>
-  import { tick } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { api } from './api.js'
+  import KitForm, { formFor } from './KitForm.svelte'
   import TagColumn from './TagColumn.svelte'
 
   let kits = $state([])
+  let tags = $state({ type: [], setting: [], loose: [] })
   let search = $state('')
   let chosen = $state([])
   let open = $state()
+  let form = $state() // what is filled in for the open kit
   let newest = 0
 
   const narrowed = $derived(search !== '' || chosen.length > 0)
 
   // Runs at the start, and again when search or chosen changes.
   $effect(() => {
-    load(new URLSearchParams([['search', search], ...chosen.map((tag) => ['tag', tag])]))
+    loadKits()
   })
+  onMount(loadTags)
 
-  async function load(query) {
+  async function loadKits() {
+    const query = new URLSearchParams([['search', search], ...chosen.map((tag) => ['tag', tag])])
     const request = ++newest
     const found = await api('GET', `kits?${query}`)
     // While typing, an older answer can come last. It is not used.
     if (request === newest) kits = found
+  }
+
+  async function loadTags() {
+    tags = await api('GET', 'tags')
   }
 
   function clear() {
@@ -28,8 +37,21 @@
     chosen = []
   }
 
+  function show(kit) {
+    open = kit
+    form = formFor(kit)
+  }
+
+  async function save(id, changes) {
+    const kit = await api('PATCH', `kits/${id}`, changes)
+    // Another kit can be open when the save is done.
+    if (open?.id === id) show(kit)
+    loadKits()
+    loadTags()
+  }
+
   async function openKit(id, button) {
-    open = await api('GET', `kits/${id}`)
+    show(await api('GET', `kits/${id}`))
     // The side panel makes the gallery narrower, which can move the kit out of view.
     await tick()
     button.scrollIntoView({ block: 'nearest' })
@@ -40,7 +62,7 @@
   {kit.producer}{#if kit.collection}{' / '}{kit.collection}{/if}
 {/snippet}
 
-<TagColumn {kits} bind:chosen />
+<TagColumn {kits} {tags} bind:chosen />
 
 <section>
   <div class="search">
@@ -88,10 +110,8 @@
       {:else}
         <div class="picture">No picture</div>
       {/each}
-      <div class="tags">
-        {#each open.tags as tag (tag)}
-          <span class="tag">{tag}</span>
-        {/each}
+      <div class="edit">
+        <KitForm {form} buttonText="Save" save={(changes) => save(open.id, changes)} />
       </div>
     </aside>
   {/key}
@@ -217,17 +237,7 @@
     border-radius: var(--corner);
   }
 
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+  .edit {
     margin-top: 16px;
-  }
-
-  .tag {
-    max-width: 100%;
-    padding: 3px 9px;
-    border: 1px solid var(--border);
-    border-radius: var(--corner);
   }
 </style>

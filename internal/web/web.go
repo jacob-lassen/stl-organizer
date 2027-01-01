@@ -49,6 +49,7 @@ func New(drive string, page fs.FS) (http.Handler, error) {
 	kitEndpoints := kitsAPI{kitService}
 	mux.HandleFunc("GET /api/kits", kitEndpoints.list)
 	mux.HandleFunc("GET /api/kits/{id}", kitEndpoints.get)
+	mux.HandleFunc("PATCH /api/kits/{id}", kitEndpoints.edit)
 	mux.HandleFunc("GET /api/kits/{id}/pictures/{n}", kitEndpoints.picture)
 	mux.HandleFunc("POST /api/kits/{id}/open-folder", kitEndpoints.openFolder)
 	mux.HandleFunc("GET /api/producers", kitEndpoints.producers)

@@ -120,11 +120,48 @@ func (r repository) add(kits ...*Kit) error {
 		if kit.ID, err = result.LastInsertId(); err != nil {
 			return err
 		}
-		for _, tag := range kit.Tags {
-			if _, err := tx.Exec(`INSERT INTO kit_tags (kit_id, tag) VALUES (?, ?)`, kit.ID, tag); err != nil {
-				return err
-			}
+		if err := addTags(tx, *kit); err != nil {
+			return err
 		}
+	}
+	return tx.Commit()
+}
+
+func addTags(tx *sql.Tx, kit Kit) error {
+	for _, tag := range kit.Tags {
+		if _, err := tx.Exec(`INSERT INTO kit_tags (kit_id, tag) VALUES (?, ?)`, kit.ID, tag); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// fillFromFile fills in what get leaves out, Thumbnail and Ingested, from kit.json.
+func (r repository) fillFromFile(kit *Kit) error {
+	return disk.ReadJSON(filepath.Join(kit.folder, "kit.json"), kit)
+}
+
+// update saves a changed kit in its kit.json, and then in the database.
+func (r repository) update(kit Kit) error {
+	if err := disk.WriteJSON(filepath.Join(kit.folder, "kit.json"), kit); err != nil {
+		return err
+	}
+	tx, err := r.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // does nothing after a commit
+
+	_, err = tx.Exec(`UPDATE kits SET name = ?, producer = ?, collection = ?, folder = ? WHERE id = ?`,
+		kit.Name, kit.Producer, kit.Collection, kit.folder, kit.ID)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM kit_tags WHERE kit_id = ?`, kit.ID); err != nil {
+		return err
+	}
+	if err := addTags(tx, kit); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

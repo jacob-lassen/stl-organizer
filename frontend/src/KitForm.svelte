@@ -1,47 +1,56 @@
+<script module>
+  // Returns the form for a kit, with what is filled in from the start.
+  export function formFor({ producer, collection, name, tags }) {
+    return { producer, collection, name, tags, typedTag: '', saving: false }
+  }
+</script>
+
 <script>
   import { onMount } from 'svelte'
   import { api } from './api.js'
   import LooseTags from './LooseTags.svelte'
 
-  let { id, form, approved } = $props()
+  // form comes from formFor, and save gets the kit when the button is clicked.
+  let { form, buttonText, save } = $props()
 
   let producers = $state([])
-  let tags = $state({ type: [], setting: [], loose: [] })
+  let tags = $state()
 
   const producer = $derived(producers.find((p) => p.name === form.producer.trim().toLowerCase()))
   const ready = $derived(form.producer.trim() && form.name.trim())
   const groups = $derived([
-    { title: 'Type', names: tags.type.map((tag) => tag.name) },
-    { title: 'Setting', names: tags.setting.map((tag) => tag.name) },
+    { title: 'Type', names: tags?.type.map((tag) => tag.name) ?? [] },
+    { title: 'Setting', names: tags?.setting.map((tag) => tag.name) ?? [] },
   ])
+  const grouped = $derived(form.tags.filter((tag) => groups.some((group) => group.names.includes(tag))))
+  const loose = $derived(form.tags.filter((tag) => !grouped.includes(tag)))
 
-  onMount(async () => {
+  onMount(load)
+
+  async function load() {
     producers = await api('GET', 'producers')
     tags = await api('GET', 'tags')
-  })
+  }
 
   function toggle(tag) {
     form.tags = form.tags.includes(tag) ? form.tags.filter((other) => other !== tag) : [...form.tags, tag]
   }
 
-  async function approve() {
-    // Another item can be open when the ingest is done, and then id and form
-    // are that item's.
-    const approvedId = id
-    const approvedForm = form
-    approvedForm.ingesting = true
+  async function submit() {
+    // Another form can be open when the save is done.
+    const submitted = form
+    submitted.saving = true
     try {
-      const { producer, collection, name } = approvedForm
-      const tags = [...approvedForm.tags, ...approvedForm.looseTags, approvedForm.typedTag]
-      await api('POST', `inbox/${approvedId}/approve`, { producer, collection, name, tags })
-      await approved(approvedId)
+      const { producer, collection, name, tags, typedTag } = submitted
+      await save({ producer, collection, name, tags: [...tags, typedTag] })
     } finally {
-      approvedForm.ingesting = false
+      submitted.saving = false
     }
+    load() // the save can have added a producer, collection or tag
   }
 </script>
 
-<fieldset disabled={form.ingesting}>
+<fieldset disabled={form.saving}>
   <label>
     Producer
     <input bind:value={form.producer} list="producers" autocomplete="off">
@@ -63,7 +72,9 @@
     <input bind:value={form.name} autocomplete="off">
   </label>
 
-  {#if ready}
+  {#if !ready}
+    <p class="quiet">Fill in producer and name to go on to tags.</p>
+  {:else if tags}
     {#each groups as group (group.title)}
       <h3>{group.title}</h3>
       <div class="tags">
@@ -79,14 +90,16 @@
       </div>
     {/each}
     <h3>Loose</h3>
-    <LooseTags bind:chosen={form.looseTags} bind:typed={form.typedTag} known={tags.loose} />
-  {:else}
-    <p class="quiet">Fill in producer and name to go on to tags.</p>
+    <LooseTags
+      bind:chosen={() => loose, (names) => (form.tags = [...grouped, ...names])}
+      bind:typed={form.typedTag}
+      known={tags.loose}
+    />
   {/if}
 
   <!-- Without preventDefault the loose tags lose focus, their list closes, and the button moves before the click. -->
-  <button class="approve" disabled={!ready} onmousedown={(event) => event.preventDefault()} onclick={approve}>
-    {form.ingesting ? 'Ingesting…' : 'Approve'}
+  <button class="save" disabled={!ready} onmousedown={(event) => event.preventDefault()} onclick={submit}>
+    {buttonText}
   </button>
 </fieldset>
 
@@ -147,7 +160,7 @@
     color: var(--selected-text);
   }
 
-  .approve {
+  .save {
     margin-top: 18px;
     padding: 0.45em 0.95em;
     border: 1px solid var(--selected);
@@ -161,7 +174,7 @@
     cursor: default;
   }
 
-  .approve:disabled {
+  .save:disabled {
     opacity: 0.4;
   }
 </style>
