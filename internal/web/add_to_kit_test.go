@@ -5,8 +5,10 @@ import (
 	"io/fs"
 	"net/url"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -233,4 +235,50 @@ func TestEditDuringAnIngestWaitsForIt(t *testing.T) {
 		wantOK(t, url+"/api/kits", want)
 		wantOK(t, startApp(t, drive)+"/api/kits", want)
 	}
+}
+
+// limitFileSize makes writing a larger file fail halfway, as on a full drive.
+func limitFileSize(t *testing.T, bytes uint64) (restore func()) {
+	t.Helper()
+
+	signal.Ignore(syscall.SIGXFSZ) // it would stop the tests
+	var before syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &before); err != nil {
+		t.Fatal(err)
+	}
+	set := func(limit syscall.Rlimit) {
+		if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &limit); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(syscall.Rlimit{Cur: bytes, Max: before.Max})
+	return func() { set(before) }
+}
+
+func TestKitIsAsItWasWhenKitJSONCanNotBeWritten(t *testing.T) {
+	drive := t.TempDir()
+	longName := strings.Repeat("a", 200_000) + ".zip"
+	addKit(t, drive, "loot studios/ardanna", `{
+		"name": "ardanna", "producer": "loot studios", "tags": ["orc"], "ingested": [{"file": "`+longName+`", "hash": "9f2c"}]
+	}`)
+	url := startApp(t, drive)
+	addZip(t, drive, "a.zip", files{"body.stl": "solid"})
+	before := readFiles(t, drive)
+	_, kits := call(t, "GET", url+"/api/kits", "")
+
+	restore := limitFileSize(t, 100_000)
+	approveStatus, approveBody := approve(t, url, ardanna)
+	editStatus, editBody := call(t, "PATCH", url+"/api/kits/1", `{"tags": ["priest"]}`)
+	restore()
+
+	for _, got := range []struct {
+		status int
+		body   string
+	}{{approveStatus, approveBody}, {editStatus, editBody}} {
+		if got.status != 500 || !strings.Contains(got.body, "file too large") {
+			t.Errorf("got %d %s, want 500 and that the file is too large", got.status, got.body)
+		}
+	}
+	wantUnchanged(t, drive, before)
+	wantOK(t, startApp(t, drive)+"/api/kits", kits)
 }
