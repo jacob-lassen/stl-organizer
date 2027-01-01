@@ -1,7 +1,8 @@
 <script>
   // chosen is the list of tags, typed is the text that is not a tag yet, and
-  // known is the tags to offer, with their number of kits.
-  let { chosen = $bindable(), typed = $bindable(), known } = $props()
+  // known is the tags to offer, with their number of kits. The ones in locked are
+  // already on the kit, and not offered.
+  let { chosen = $bindable(), typed = $bindable(), known, locked } = $props()
 
   const id = $props.id()
   let marked = $state() // the name of the offered tag picked with the arrows
@@ -9,7 +10,7 @@
   const text = $derived(clean(typed))
   const matches = $derived(
     known
-      .filter((tag) => tag.name.includes(text) && !chosen.includes(tag.name))
+      .filter((tag) => tag.name.includes(text) && !chosen.includes(tag.name) && !locked.includes(tag.name))
       .toSorted((a, b) => b.name.startsWith(text) - a.name.startsWith(text) || b.kits - a.kits)
       .slice(0, 7),
   )
