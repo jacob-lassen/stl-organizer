@@ -6,6 +6,12 @@ A local Windows app that lives on an external drive and makes printable models e
 - **Inbox**: name, tag and approve new zips and folders. The app unpacks them to the right place in the library.
 - **Tags**: see how many kits each tag has, and add or remove loose tags.
 
+## Download
+
+[Download stl-organizer.exe](https://github.com/jacob-lassen/stl-organizer/releases/latest/download/stl-organizer.exe) (the newest version, for 64-bit Windows). Older versions are on the [releases page](https://github.com/jacob-lassen/stl-organizer/releases).
+
+The `.exe` isn't signed, so Windows may say "Windows protected your PC" the first time. Click **More info**, then **Run anyway**.
+
 ## Using it
 
 1. Put `stl-organizer.exe` in a folder on the drive and run it. Your browser opens <http://127.0.0.1:8750>. Close the console window to stop the app.
@@ -55,6 +61,12 @@ If you build in WSL, put the `.exe` in a folder on the Windows side and run it t
 
 ```sh
 docker build --output /mnt/c/Users/<you>/stl-organizer .
+```
+
+To release a new version, push a version tag. GitHub Actions runs the tests, builds the `.exe` and publishes it:
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
 ```
 
 | Path | Contents |
